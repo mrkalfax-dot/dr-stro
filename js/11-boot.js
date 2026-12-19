@@ -15,7 +15,12 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
   bookInit();
   diagInit();
   buildUI();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+  // a new version takes over by itself: the worker is checked on every launch and return, and the page reloads once when it changes
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const had = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(e => console.warn('sw', e));
+  }
   fxInit();
   let why = '';
   try { await initGL(); } catch (e) { console.warn('WebGL failed, using Canvas2D', e); why = String(e && e.message || e); init2D(why); }
