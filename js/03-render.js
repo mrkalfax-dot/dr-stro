@@ -534,14 +534,14 @@ function perfTick(now, rawDt) {
   if (document.hidden || idleSkip) return;
   const target = perf.refresh;
   // the slow frames decide (p90), not the average: heat shows up as spikes first
-  const slow = perf.fps < target * 0.8 || perf.p90 > 1000 / target * 1.6;
+  const slow = perf.fps < target * 0.8 || perf.p90 > 1000 / target * 2;
   if (slow && now - perf.lastChange > 1500) {
     perf.good = 0; perf.lastChange = now;
     if (bloomOn()) { bloomAuto = false; bloomOffs++; }
     else if (renderer && pr > 1) { pr = Math.max(1, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
     else count = Math.max(1500, Math.floor(count * 0.82));
-  } else if (perf.fps > target * 0.94 && perf.p90 < 1000 / target * 1.25) {
-    if (++perf.good >= 3 && now - perf.lastChange > 2500) {
+  } else if (perf.fps > target * 0.9 && perf.p90 < 1000 / target * 1.65) {
+    if (++perf.good >= 2 && now - perf.lastChange > 2000) {
       perf.good = 0; perf.lastChange = now;
       const cap = renderer ? S.density : Math.min(S.density, 3000);
       if (count < cap) count = Math.min(cap, Math.floor(count * 1.12 + 200));

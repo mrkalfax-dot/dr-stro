@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const MAX = 16000;
-const VERSION = 'v28';
+const VERSION = 'v29';
 const MP_VER = '0.10.18';
 const MP_URLS = [
   `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`,
@@ -34,6 +34,8 @@ if (!hadSaved && RM) { S.shake = false; S.bloom = 0.3; }
 if (!(S.bloom >= 0 && S.bloom <= 1)) S.bloom = DEF.bloom;
 if (!['both', 'one', 'right', 'left'].includes(S.hand)) S.hand = 'both';
 S.cvd = !!S.cvd;
+// v29: the slow hand tracking that made people lower the particle count is fixed, so the count goes back up once
+try { if (hadSaved && !localStorage.getItem('kf-mig29')) { localStorage.setItem('kf-mig29', '1'); if (S.density < DEF.density) S.density = DEF.density; } } catch (e) {}
 S.morph = false; S.shuf = !!S.shuf; S.pshuf = !!S.pshuf; if (!S.shuf) S.smix = false; if (!S.pshuf) S.mix = false;
 if (!(S.flow >= 0 && S.flow <= 1)) S.flow = DEF.flow;
 if (typeof S.silent !== 'boolean') S.silent = true;
