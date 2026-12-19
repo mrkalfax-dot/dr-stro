@@ -221,6 +221,7 @@ function diagText() {
     'el: ' + (camOn ? 'açık' : 'kapalı') + ' · motor ' + (HT.del || '-') + ' · kare başı ' + Math.round(HT.ms) + ' ms · açılış ' + (HT.initMs / 1000).toFixed(1) + ' sn · eller ' + nHands + ' · öğretilen ' + TEACH.n,
     'ses: ' + st + ' · oturum ' + as + ' · efekt ' + S.vol + ' · müzik ' + S.music + ' · oyun müziği ' + S.gmus,
     'ayar: akıcılık ' + S.flow + ' · yoğunluk ' + S.density + ' · boy ' + S.size + ' · parlaklık ' + S.glow + ' · hassasiyet ' + S.sens,
+    'kare içi: el ' + PT.det.toFixed(1) + ' ms · hareket ' + PT.sim.toFixed(1) + ' ms · 3D ' + PT.gl.toFixed(1) + ' ms · büyü katmanı ' + PT.fx.toFixed(1) + ' ms · ölçümler ' + JSON.stringify(lsGet('kf-delms', {})),
     'hatalar: ' + (ERRLOG.length ? ERRLOG.slice(-5).join(' | ') : 'yok')
   ].join('\n');
 }

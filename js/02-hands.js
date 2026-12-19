@@ -222,7 +222,8 @@ async function initHands(force) {
   const { mod, wasm } = await loadVision();
   const fileset = await mod.FilesetResolver.forVisionTasks(wasm);
   let want = force || (new URLSearchParams(location.search).get('delegate') || '').toUpperCase();
-  if (want !== 'CPU' && want !== 'GPU') { let m = ''; try { m = localStorage.getItem('kf-del') || ''; } catch (e) {} want = m === 'CPU' ? 'CPU' : 'GPU'; }
+  // the engine is chosen by measurement on this phone: the GPU is tried until it has a time, then the faster one wins
+  if (want !== 'CPU' && want !== 'GPU') { const M = lsGet('kf-delms', {}); want = (M.gpuFail || 0) >= 2 ? 'CPU' : !M.GPU ? 'GPU' : !M.CPU ? (M.GPU < 30 ? 'GPU' : 'CPU') : M.GPU <= M.CPU ? 'GPU' : 'CPU'; }
   const mk = async d => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     cv.addEventListener('webglcontextlost', ev => { ev.preventDefault(); HT.lost = true; });
@@ -232,31 +233,38 @@ async function initHands(force) {
     HT.del = d; HT.initMs = performance.now() - t0; return lm;
   };
   try { landmarker = await mk(want); }
-  catch (e) { console.warn(want + ' delegate failed', e); landmarker = await mk(want === 'GPU' ? 'CPU' : 'GPU'); }
+  catch (e) { console.warn(want + ' delegate failed', e); if (want === 'GPU') { const M = lsGet('kf-delms', {}); M.gpuFail = (M.gpuFail || 0) + 1; lsSet('kf-delms', M); } landmarker = await mk(want === 'GPU' ? 'CPU' : 'GPU'); }
   // a GPU start that kept the screen waiting for long is remembered, the next launch starts on the CPU
-  try { if (HT.del === 'GPU' && HT.initMs > 6000) localStorage.setItem('kf-del', 'CPU'); } catch (e) {}
-  HT.errs = 0; HT.lost = false; HT.slowN = 0;
+  try { localStorage.removeItem('kf-del'); } catch (e) {}
+  HT.errs = 0; HT.lost = false; HT.slowN = 0; HT.n = 0; HT.ms = 0;
 }
 async function rebuildHands(d, why) {
   if (HT.rebuilding) return; HT.rebuilding = true;
   try { if (landmarker) landmarker.close(); } catch (e) {}
   landmarker = null;
-  try { await initHands(d); if (why) msg(why, false, 2400); } catch (e) { console.error(e); msg('El algılama yeniden başlatılamadı. Sayfayı yenile.', true, 6000); }
+  prepShow(true);
+  try { await initHands(d); prepShow(false); if (why) msg(why, false, 2400); } catch (e) { console.error(e); prepShow(false); msg('El algılama yeniden başlatılamadı. Sayfayı yenile.', true, 6000); }
   HT.rebuilding = false;
 }
 
 function detect(now) {
   if (!camOn || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVideoTime) return;
-  if (now - lastDetect < (isMobile ? 30 : 16)) return;
+  // never let tracking eat the frame: a slow engine is asked less often, the filters' look-ahead covers the gap
+  if (now - lastDetect < Math.min(80, Math.max(isMobile ? 30 : 16, HT.ms * 1.6))) return;
   lastVideoTime = video.currentTime; lastDetect = now;
   if (HT.lost) { HT.lost = false; rebuildHands('', 'El algılama yeniden başlatıldı.'); return; }
   try {
     const t0 = performance.now();
     const res = landmarker.detectForVideo(video, now);
-    const ms = performance.now() - t0; HT.ms += (ms - HT.ms) * 0.1; HT.errs = 0;
-    // a GPU that keeps taking long per frame (heat) hands over to the CPU for the rest of this launch
-    if (HT.del === 'GPU' && HT.ms > 55) { if (++HT.slowN > 150) { HT.slowN = 0; rebuildHands('CPU', 'El takibi daha serin çalışan moda geçti.'); return; } } else HT.slowN = 0;
+    const ms = performance.now() - t0; HT.ms = HT.n ? HT.ms + (ms - HT.ms) * 0.1 : ms; HT.errs = 0;
+    // after 150 frames this engine's time is stored; if the other engine was never measured on this phone it gets one try now
+    if (++HT.n === 150) {
+      const M = lsGet('kf-delms', {}); M[HT.del] = Math.round(HT.ms); lsSet('kf-delms', M);
+      const other = HT.del === 'GPU' ? 'CPU' : 'GPU';
+      if (!M[other] && !(other === 'GPU' && (M.gpuFail || 0) >= 2) && HT.ms > 18) { rebuildHands(other, 'El takibi bu telefonda daha hızlı mı diye diğer motor deneniyor…'); return; }
+      if (M[other] && M[other] < HT.ms * 0.8) { rebuildHands(other, 'El takibi daha hızlı motora geçti.'); return; }
+    }
     processLandmarks(res, now);
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }
 }
@@ -281,7 +289,7 @@ async function startCamera() {
   }
   msg('Kamera açılıyor…', false, 0);
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: S.facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 60 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: S.facing, width: { ideal: isMobile ? 480 : 640 }, height: { ideal: isMobile ? 360 : 480 }, frameRate: { ideal: 30, max: 60 } } });
   } catch (e) {
     const n = e && e.name;
     if (n === 'NotAllowedError' || n === 'SecurityError') msg('Kamera izni verilmedi. Ayarlar > Safari > Kamera bölümünden izin verip tekrar dene. Bu arada dokunarak oynayabilirsin.', true, 8000);

@@ -275,6 +275,7 @@ function movesDraw(c, dt, lw) {
   } else MV.inflow = 0;
 }
 
+const PT = { det: 0, sim: 0, gl: 0, fx: 0 }; // average ms per part of a frame, for the diagnostics
 function loop(now) {
   requestAnimationFrame(loop);
   const rawDt = last ? now - last : 16.7;
@@ -285,13 +286,13 @@ function loop(now) {
   const dt = Math.min(rawDt, 50) / 1000, sdt = (FX.slow > 0 ? dt * 0.3 : dt) * (FX.stop > 0 ? 0.05 : 1);
   if (FX.slow > 0) FX.slow -= dt;
   if (FX.stop > 0) FX.stop -= dt;
-  detect(now);
+  let q0 = performance.now(); detect(now); let q1 = performance.now(); PT.det += (q1 - q0 - PT.det) * 0.05;
   updateControl(dt, now);
-  step(sdt, now);
+  q0 = performance.now(); step(sdt, now); q1 = performance.now(); PT.sim += (q1 - q0 - PT.sim) * 0.05;
   gameTick(sdt);
   movesTick(sdt, now);
-  render();
-  fxDraw(dt, now);
+  q0 = performance.now(); render(); q1 = performance.now(); PT.gl += (q1 - q0 - PT.gl) * 0.05;
+  fxDraw(dt, now); q0 = performance.now(); PT.fx += (q0 - q1 - PT.fx) * 0.05;
   audioTick(dt, now);
   perfTick(now, rawDt);
 }

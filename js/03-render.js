@@ -489,7 +489,7 @@ function render() {
     aD.clearUpdateRanges(); aD.addUpdateRange(0, count * 3); aD.needsUpdate = true;
     mat.uniforms.uLen.value = 0.2 * S.size * worldScale;
     mat.uniforms.uPx.value = (2 * Math.tan(FOV / 2 * Math.PI / 180)) / (H * pr);
-    mat.uniforms.uGain.value = 0.62 * Math.pow(S.glow, 1.35) * Math.max(0.45, Math.min(1.3, 6000 / count));
+    mat.uniforms.uGain.value = 0.9 * Math.pow(S.glow, 1.35) * Math.max(0.45, Math.min(1.3, 6000 / count));
     const u = bg.mat.uniforms;
     par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
     u.uTime.value = time; u.uRes.value.set(W * pr, H * pr); u.uSpace.value = S.space; u.uPar.value.set(par.x, par.y); mat.uniforms.uTime.value = time;
