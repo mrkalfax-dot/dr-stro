@@ -84,7 +84,7 @@ function render2D() {
 
 // ---------------------------------------------------------------- renderer (WebGL2 via three.js, Canvas2D fallback)
 let renderer = null, scene, camera, mesh, geo, mat, bg = null, ctx2d = null, THREE = null;
-let pr = 1, prMax = 2, qSize = 1;
+let pr = 1, prMax = 2, qSize = 1, bgQ = isMobile ? 0 : 1;
 
 const VERT = `
 attribute vec3 iPos; attribute vec3 iDir; attribute float iSeed;
@@ -145,7 +145,7 @@ void main(){
 }`;
 const BG_VERT = `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BG_FRAG = `
-uniform sampler2D uVid; uniform float uVidOp, uMirror, uTime; uniform vec2 uScale, uRes;
+uniform float uTime; uniform vec2 uRes;
 varying vec2 vUv;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main(){
@@ -160,14 +160,6 @@ void main(){
     float d = length(f - o * 0.7);
     float tw = 0.6 + 0.4 * sin(uTime * (1.0 + h * 3.0) + h * 40.0);
     col += vec3(0.75, 0.8, 1.0) * smoothstep(0.08, 0.0, d) * (h - 0.9) * 6.0 * tw * 0.35;
-  }
-  if (uVidOp > 0.001) {
-    vec2 v = (vUv - 0.5) * uScale + 0.5;
-    if (uMirror > 0.5) v.x = 1.0 - v.x;
-    vec3 cam = texture2D(uVid, v).rgb;
-    float l = dot(cam, vec3(0.299, 0.587, 0.114));
-    cam = mix(vec3(l), cam, 0.55) * vec3(0.8, 0.9, 1.15);
-    col += cam * uVidOp;
   }
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -280,12 +272,14 @@ void main(){
   gl_FragColor = vec4(col * uGain * vFade, 1.0);
 }`;
 const BG_FRAG6 = `
-uniform sampler2D uVid; uniform float uVidOp, uMirror, uTime, uSpace; uniform vec2 uScale, uRes, uPar; uniform vec3 uNeb1, uNeb2;
+uniform float uTime, uSpace, uQ; uniform vec2 uRes, uPar; uniform vec3 uNeb1, uNeb2;
 varying vec2 vUv;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
-float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { s += a * n2(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+float fbm4(vec2 p){ float s = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { s += a * n2(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+float fbm2(vec2 p){ float s = 0.0, a = 0.5; for (int k = 0; k < 2; k++) { s += a * n2(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+float fbm(vec2 p){ return uQ > 0.5 ? fbm4(p) : fbm2(p) + 0.18; }
 vec3 stars(vec2 px, float cell, float thr, float bright){
   vec2 g = px / cell; vec2 id = floor(g), f = fract(g) - 0.5; float h = h21(id + cell * 0.013);
   if (h < thr) return vec3(0.0);
@@ -309,6 +303,7 @@ void main(){
     float band = exp(-dot(c, vec2(0.42, 0.91)) * dot(c, vec2(0.42, 0.91)) * 10.24) * (0.4 + 0.6 * n);
     col += (neb * cl * 0.42 + mix(neb, vec3(0.9, 0.85, 1.0), 0.4) * band * 0.12) * uSpace;
     col *= 1.0 - 0.35 * uSpace * smoothstep(0.55, 0.8, w) * (1.0 - cl);
+    if (uQ > 0.5) {
     col += stars(fc + uPar * H * 0.012, H * 0.022, 0.93, 0.25 * uSpace);
     col += stars(fc + uPar * H * 0.03, H * 0.06, 0.965, 0.6 * uSpace);
     float slot = floor(uTime / 4.5), tt = fract(uTime / 4.5);
@@ -319,14 +314,7 @@ void main(){
       float along = clamp(dot(pa, -dir), 0.0, 0.25), dd = length(pa + dir * along);
       col += vec3(0.9, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.004, dd)) * (1.0 - along / 0.25) * (1.0 - tt / 0.22) * 1.2 * uSpace;
     }
-  }
-  if (uVidOp > 0.001) {
-    vec2 v = (vUv - 0.5) * uScale + 0.5;
-    if (uMirror > 0.5) v.x = 1.0 - v.x;
-    vec3 cam = texture2D(uVid, v).rgb;
-    float l = dot(cam, vec3(0.299, 0.587, 0.114));
-    cam = mix(vec3(l), cam, 0.55) * vec3(0.8, 0.9, 1.15);
-    col += cam * uVidOp;
+    }
   }
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -356,20 +344,11 @@ async function initGL() {
   camera.position.set(0, 0, CAM_Z);
 
   // background
-  const placeholder = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); placeholder.needsUpdate = true;
   const bgMat = new THREE.ShaderMaterial({ vertexShader: BG_VERT, fragmentShader: BG_FRAG6, depthTest: false, depthWrite: false,
-    uniforms: { uVid: { value: placeholder }, uVidOp: { value: 0 }, uMirror: { value: 1 }, uTime: { value: 0 }, uScale: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(W, H) }, uSpace: { value: S.space }, uPar: { value: new THREE.Vector2() }, uNeb1: { value: new THREE.Vector3() }, uNeb2: { value: new THREE.Vector3() } } });
+    uniforms: { uTime: { value: 0 }, uQ: { value: 1 }, uRes: { value: new THREE.Vector2(W, H) }, uSpace: { value: S.space }, uPar: { value: new THREE.Vector2() }, uNeb1: { value: new THREE.Vector3() }, uNeb2: { value: new THREE.Vector3() } } });
   const bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat); bgMesh.frustumCulled = false; bgMesh.renderOrder = -1;
   scene.add(bgMesh);
-  let vt = null;
-  bg = {
-    mat: bgMat, mesh: bgMesh,
-    setVideo(v) {
-      if (vt) { vt.dispose(); vt = null; }
-      if (v) { vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.NoColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false; bgMat.uniforms.uVid.value = vt; }
-      else bgMat.uniforms.uVid.value = placeholder;
-    }
-  };
+  bg = { mat: bgMat, mesh: bgMesh };
 
   // swords
   geo = new THREE.InstancedBufferGeometry();
@@ -493,7 +472,7 @@ function render() {
     const u = bg.mat.uniforms;
     par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
     u.uTime.value = time; u.uRes.value.set(W * pr, H * pr); u.uSpace.value = S.space; u.uPar.value.set(par.x, par.y); mat.uniforms.uTime.value = time;
-    u.uVidOp.value = camOn && S.mirror > 0 ? S.mirror : 0; u.uScale.value.set(vidScaleX, vidScaleY); u.uMirror.value = S.facing === 'user' ? 1 : 0;
+    u.uQ.value = bgQ;
     if (bloomOn()) { try { bloomRender(); } catch (e) { console.warn('bloom', e); bloomBad = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
     else renderer.render(scene, camera);
   } else if (ctx2d) render2D();
@@ -539,6 +518,8 @@ function perfTick(now, rawDt) {
     perf.good = 0; perf.lastChange = now;
     // the heaviest thing first: glow, then drawing resolution, then how many swords
     if (bloomOn()) { bloomAuto = false; bloomOffs++; }
+    else if (fxQual > 0.55) { fxQual = Math.max(0.55, fxQual - 0.2); fxResize(); }
+    else if (bgQ > 0) bgQ = 0;
     else if (renderer && pr > 0.75) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
     else if (qSize > 0.7) qSize = Math.max(0.7, qSize - 0.15);
     else count = Math.max(700, Math.floor(count * 0.75));
@@ -548,9 +529,11 @@ function perfTick(now, rawDt) {
       const cap = renderer ? S.density : Math.min(S.density, 3000);
       if (count < cap) count = Math.min(cap, Math.floor(count * 1.15 + 150));
       else if (qSize < 1) qSize = Math.min(1, qSize + 0.15);
+      else if (!bgQ) bgQ = 1;
+      else if (fxQual < 1) { fxQual = Math.min(1, fxQual + 0.15); fxResize(); }
       else if (renderer && pr < prMax) { pr = Math.min(prMax, pr + 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${qSize < 1 ? ' · boy ×' + qSize.toFixed(2) : ''} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · ${VERSION}`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${qSize < 1 ? ' · boy ×' + qSize.toFixed(2) : ''}${bgQ ? '' : ' · sade gökyüzü'} · büyü ×${fxQual.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · ${VERSION}`;
 }

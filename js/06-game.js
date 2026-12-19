@@ -394,14 +394,14 @@ function fxDraw(dt, now) {
   // faint seals drifting in deep space
   if (m > 0.01 && S.space > 0.01) {
     c.beginPath();
-    const na = Math.min(AMB.length, Math.round(2 + 5 * m));
+    const na = Math.min(AMB.length, Math.round((2 + 5 * m) * fxQual));
     for (let i = 0; i < na; i++) {
       const A = AMB[i]; A.x += A.vx * dt; A.y += A.vy * dt; A.t += dt;
       if (A.x > 1.4) A.x = -1.4; if (A.x < -1.4) A.x = 1.4; if (A.y > 1.4) A.y = -1.4; if (A.y < -1.4) A.y = 1.4;
       pathSigil(c, A.L, (0.5 + A.x * 0.5) * w, (0.5 + A.y * 0.5) * h, A.r * Math.min(w, h), A.t, 0.35);
     }
     glowStroke(c, S.mcol ? magicCol[1] : '#ff9a3a', 0.07 * m * (0.4 + 0.6 * S.space), lw);
-    for (let i = 0; i < na; i++) { const A = AMB[i]; drawSigilText(c, A.L, (0.5 + A.x * 0.5) * w, (0.5 + A.y * 0.5) * h, A.r * Math.min(w, h), A.t, 0.35, 0, 0.11 * m * (0.4 + 0.6 * S.space), sc); }
+    if (fxQual > 0.8) for (let i = 0; i < na; i++) { const A = AMB[i]; drawSigilText(c, A.L, (0.5 + A.x * 0.5) * w, (0.5 + A.y * 0.5) * h, A.r * Math.min(w, h), A.t, 0.35, 0, 0.11 * m * (0.4 + 0.6 * S.space), sc); }
   }
   // the open hand's shield (also shown while you tune the magic settings)
   const shT = (modeKey === 'shield' || now < FX.preview) && m > 0.01 ? 1 : 0;

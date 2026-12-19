@@ -161,3 +161,13 @@ body.tuning .menuBtn,body.tuning .bar{opacity:0;pointer-events:none}
 #shPal .grid button{padding:8px 2px;font-size:11.5px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #shPal .pal button{gap:3px;padding:6px 2px}
 #shPal .pal i{width:24px;height:24px}
+
+/* Ayarlar: low and compact like the look picker, so what you change stays in sight */
+#shSet{max-height:min(42vh,340px);padding:10px 12px}
+#shSet header{margin-bottom:6px;font-size:14px}
+#shSet .tabs{margin-bottom:8px}
+#shSet .sub{display:none}
+#shSet .set{padding:6px 0}
+#shSet .set i{font-size:11px;line-height:1.35}
+#shSet .row{margin:6px 0}
+#shSet .row button{padding:7px 10px;font-size:12px}

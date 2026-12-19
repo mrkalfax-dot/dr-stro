@@ -273,9 +273,7 @@ function detect(now) {
     processLandmarks(res, now);
     if (nHands) HT.sawT = now; else if (HT.sawT === undefined) HT.sawT = now;
     else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
-      let how = '';
-      if (!S.mirror) { S.mirror = 0.25; save(); if (window.syncSets) window.syncSets(); how = ' Ne gördüğünü görebilmen için kamera görüntüsünü silik olarak açtım; Ayar\'dan kapatabilirsin.'; }
-      msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun.' + how, false, 8000); }
+      msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }
 }
 function prepShow(on) {
@@ -290,7 +288,7 @@ async function startCamera() {
   if (stream && stream.getVideoTracks().some(t => t.readyState === 'live')) {
     stream.getVideoTracks().forEach(t => { t.enabled = true; });
     try { await video.play(); } catch (e) {}
-    camOn = true; $('#bCam').classList.add('on'); document.body.classList.add('cam'); if (bg) bg.setVideo(video);
+    camOn = true; $('#bCam').classList.add('on'); document.body.classList.add('cam');
     if (!landmarker) { try { await initHands(); } catch (e) { console.error(e); camPause(); msg('El algılama yüklenemedi. İnternet bağlantını kontrol et. Dokunarak oynayabilirsin.', true, 7000); return false; } }
     msg('El takibi yeniden açık ✋', false, 1800); return true;
   }
@@ -313,7 +311,7 @@ async function startCamera() {
   try { await video.play(); } catch (e) {}
   await new Promise(r => video.readyState >= 2 ? r() : video.addEventListener('loadeddata', r, { once: true }));
   updateVideoScale();
-  camOn = true; $('#bCam').classList.add('on'); document.body.classList.add('cam'); if (bg) bg.setVideo(video);
+  camOn = true; $('#bCam').classList.add('on'); document.body.classList.add('cam');
   if (!landmarker) {
     prepShow(true);
     try { await initHands(); }
@@ -330,7 +328,6 @@ function camPause() {
   hands.forEach(h => { h.present = false; }); nHands = 0;
 }
 function stopCamera() {
-  if (bg) bg.setVideo(null);
   camOn = false; $('#bCam').classList.remove('on'); document.body.classList.remove('cam');
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   video.pause(); video.srcObject = null;

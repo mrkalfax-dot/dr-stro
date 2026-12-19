@@ -19,14 +19,18 @@ async def main():
             pg = await b.new_page(viewport={'width': 390, 'height': 844})
             pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
             pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
-            def check(name, ok):
-                print(('ok   ' if ok else 'FAIL ') + name)
+            def check(name, ok, extra=''):
+                print(('ok   ' if ok else 'FAIL ') + name + (('  ' + str(extra)) if extra and not ok else ''))
                 if not ok: fails.append(name)
             await pg.goto(f'http://localhost:{PORT}/index.html')
             await pg.wait_for_timeout(3500)
             check('title is TAARRUZ', (await pg.title()) == 'TAARRUZ')
-            perf = await pg.evaluate("document.querySelector('#perf').textContent")
-            check('3D swords draw (self test)', ' 3D ' in perf and 'sade' not in perf)
+            perf = ''
+            for _ in range(12):   # the self test runs a couple of seconds in; give it time on a slow machine
+                perf = await pg.evaluate("document.querySelector('#perf').textContent")
+                if ' px' in perf or 'sade mod' in perf: break
+                await pg.wait_for_timeout(1000)
+            check('3D swords draw (self test)', ' px' in perf and 'sade mod' not in perf, perf)
             await pg.click('#goTouch'); await pg.wait_for_timeout(400)
             await pg.mouse.move(60, 260); await pg.mouse.down()
             for i in range(14):
@@ -42,9 +46,12 @@ async def main():
             await pg.click('#bBook'); await pg.click('#shBook .tabs [data-t=bkHelp]'); await pg.wait_for_timeout(200)
             check('help text in the book', await pg.evaluate("document.querySelectorAll('#bkHelp .help li').length > 10"))
             await pg.click('#bSet'); await pg.wait_for_timeout(200)
-            for sel in ['#bSilent', '#bGhost', '#bDebug', '#bShake', '#bCvd', '#bHand', '#bMcol']:
-                await pg.click(sel); await pg.wait_for_timeout(80)
-            await pg.click('#bDiag'); await pg.wait_for_timeout(200)
+            for tab, sels in (('stBuyu', ['#bMcol']), ('stSes', ['#bSilent']),
+                              ('stEl', ['#bShake', '#bCvd', '#bHand', '#bGhost', '#bDebug', '#bDiag'])):
+                await pg.click(f'#shSet .tabs [data-t={tab}]'); await pg.wait_for_timeout(150)
+                for sel in sels:
+                    await pg.click(sel); await pg.wait_for_timeout(100)
+            check('every settings tab opens', await pg.evaluate("document.querySelectorAll('#shSet > .tab').length") == 4)
             await pg.mouse.click(200, 40); await pg.wait_for_timeout(200)
             # keyboard: every gesture stand-in, spell and rune
             for k in ['1', '2', '4', '5', '6', '7', '8', '9', 'g', ' ', '3', 'q', 'e', 'x', 'h', 'j', 'u', 'ArrowRight', 'ArrowLeft']:

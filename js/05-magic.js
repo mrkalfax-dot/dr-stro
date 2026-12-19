@@ -3,10 +3,15 @@
 // ---------------------------------------------------------------- magic overlay: original mystic seals, portals, spell bursts and the target game
 const fxc = document.createElement('canvas'); fxc.id = 'fx';
 const stageEl = $('#stage');
-let fx = null, fxPr = 1, fxShaking = false;
+let fx = null, fxPr = 1, fxShaking = false, fxQual = isMobile ? 0.75 : 0.85;
 const FX = { shake: 0, flash: 0, slow: 0, stop: 0, red: 0, preview: 0, sparks: [] };
 function fxInit() { stageEl.appendChild(fxc); fx = fxc.getContext('2d'); fxResize(); ambInit(); }
-function fxResize() { if (!fx) return; fxPr = Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2); fxc.width = Math.round(W * fxPr); fxc.height = Math.round(H * fxPr); }
+function fxResize() {
+  if (!fx) return;
+  const top = Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2);
+  fxPr = Math.max(0.6, Math.min(top, top * fxQual));
+  fxc.width = Math.round(W * fxPr); fxc.height = Math.round(H * fxPr);
+}
 function rng(s) { s = (s >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
 const toSX = x => (W / 2 + x / halfW * W / 2) * fxPr, toSY = y => (H / 2 - y / halfH * H / 2) * fxPr, toSL = l => l / halfW * W / 2 * fxPr;
