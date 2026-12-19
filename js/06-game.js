@@ -390,7 +390,7 @@ function fxDraw(dt, now) {
   FX.shake = Math.min(1, FX.shake);
   if (S.shake && FX.shake > 0.02) { const a = FX.shake * FX.shake * Math.min(W, H) * 0.03; stageEl.style.transform = `translate(${((Math.random() - 0.5) * a).toFixed(1)}px,${((Math.random() - 0.5) * a).toFixed(1)}px) scale(1.03)`; fxShaking = true; }
   else if (fxShaking) { stageEl.style.transform = ''; fxShaking = false; }
-  c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.lineJoin = 'round'; hatBudget = 2;
+  c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.lineJoin = 'round'; hatBudget = 1;
   // faint seals drifting in deep space
   if (m > 0.01 && S.space > 0.01) {
     c.beginPath();

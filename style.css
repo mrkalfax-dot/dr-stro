@@ -88,9 +88,7 @@ body.menu .msg{bottom:calc(140px + env(safe-area-inset-bottom))}
 .sheet label.set input{margin:6px 0 4px}
 .row .ghost.on{color:#ffcf7a}
 body.tuning .scrim{display:none}
-body.tuning #shSet{background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
-body.tuning #shSet > :not(.active){visibility:hidden}
-body.tuning #shSet label.set.active{background:rgba(8,10,20,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body.tuning #shSet label.set.active b{color:#fff;font-size:15px}
 body.tuning .menuBtn,body.tuning .bar{opacity:0;pointer-events:none}
 .go{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:rgba(4,5,12,.55);opacity:0;pointer-events:none;transition:opacity .35s}
 .go.show{opacity:1;pointer-events:auto}

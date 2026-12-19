@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const MAX = 16000;
-const VERSION = 'v31';
+const VERSION = 'v32';
 const MP_VER = '0.10.18';
 const MP_URLS = [
   `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`,

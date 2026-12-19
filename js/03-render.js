@@ -500,8 +500,8 @@ function healthCheck() {
   }
   diagVis = Math.round(vis / Math.max(1, n) * 100);
 }
-function perfTick(now, rawDt) {
-  perf.ft[perf.fi++ % 120] = rawDt;
+function perfTick(now, rawDt, detMs) {
+  perf.ft[perf.fi++ % 120] = Math.max(1, rawDt - (detMs || 0));
   if (perf.samples.length < 90) { perf.samples.push(rawDt); if (perf.samples.length === 90) { const s = perf.samples.slice().sort((a, b) => a - b); const m = s[45]; perf.refresh = m < 10 ? 120 : m < 14 ? 90 : 60; } }
   perf.frames++;
   if (!perf.t0) perf.t0 = now;
@@ -514,7 +514,7 @@ function perfTick(now, rawDt) {
   const target = perf.refresh, budget = 1000 / target;
   // the slow frames decide (p90), not the average: stutter and heat show up there first.
   // the two thresholds leave a clear gap, so the quality settles instead of flapping up and down.
-  if ((perf.p90 > budget * 1.35 || perf.fps < target * 0.82) && now - perf.lastChange > 700) {
+  if ((perf.p90 > budget * 1.6 || perf.fps < target * 0.82) && now - perf.lastChange > 700) {
     perf.good = 0; perf.lastChange = now;
     // the heaviest thing first: glow, then drawing resolution, then how many swords
     if (bloomOn()) { bloomAuto = false; bloomOffs++; }
@@ -523,10 +523,11 @@ function perfTick(now, rawDt) {
     else if (renderer && pr > 0.75) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
     else if (qSize > 0.7) qSize = Math.max(0.7, qSize - 0.15);
     else count = Math.max(700, Math.floor(count * 0.75));
-  } else if (perf.fps > target * 0.95 && perf.p90 < budget * 1.1) {
+  } else if (perf.fps > target * 0.95 && perf.p90 < budget * 1.25) {
     if (++perf.good >= 3 && now - perf.lastChange > 3000) {
       perf.good = 0; perf.lastChange = now;
       const cap = renderer ? S.density : Math.min(S.density, 3000);
+      if (count >= cap && pr >= prMax && qSize >= 1 && fxQual >= 1 && bgQ && bloomOffs >= 3) bloomOffs = 2;
       if (count < cap) count = Math.min(cap, Math.floor(count * 1.15 + 150));
       else if (qSize < 1) qSize = Math.min(1, qSize + 0.15);
       else if (!bgQ) bgQ = 1;

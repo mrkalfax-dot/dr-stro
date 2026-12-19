@@ -186,7 +186,8 @@ function updateControl(dt, now) {
     const gk = game.on && game.phase === 'play'; desired = { key: 'none', x: gk ? ctl.cx : 0, y: gk ? ctl.cy : 0, z: 0, scale: touch.scale || 1, fist: 0, slow: true };
   }
   // while the look picker is open, the shape floats above it so you see what you pick
-  if (desired && (desired.key === 'none' || desired.slow) && sheetOpen && $('#shPal').classList.contains('show')) { desired.y = halfH * 0.42; desired.x = 0; desired.slow = false; }
+  // with the look or the settings panel open, the shape floats above it so every change is visible
+  if (desired && (desired.key === 'none' || desired.slow) && sheetOpen && ($('#shPal').classList.contains('show') || $('#shSet').classList.contains('show'))) { desired.y = halfH * 0.42; desired.x = 0; desired.slow = false; }
   if (desired) {
     setModeKey(TH.on ? 'throw' : desired.key);
     const tracked = desired.key !== 'none' && !desired.slow;
@@ -256,7 +257,9 @@ function detect(now) {
   if (!camOn || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVideoTime) return;
   // never let tracking eat the frame: a slow engine is asked less often, the filters' look-ahead covers the gap
-  if (now - lastDetect < Math.min(150, Math.max(isMobile ? 30 : 16, HT.ms * 2))) return;
+  const seeking = !nHands && now - (HT.sawT || 0) > 1500;
+  const gap = seeking ? Math.max(100, HT.ms * 3) : Math.max(isMobile ? 28 : 16, HT.ms * 2.2);
+  if (now - lastDetect < Math.min(200, gap)) return;
   lastVideoTime = video.currentTime; lastDetect = now;
   if (HT.lost) { HT.lost = false; rebuildHands('', 'El algılama yeniden başlatıldı.'); return; }
   try {
@@ -297,7 +300,7 @@ async function startCamera() {
   }
   msg('Kamera açılıyor…', false, 0);
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: S.facing, width: { ideal: isMobile ? 480 : 640 }, height: { ideal: isMobile ? 360 : 480 }, frameRate: { ideal: 30, max: 60 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: S.facing, width: { ideal: isMobile ? 384 : 640 }, height: { ideal: isMobile ? 288 : 480 }, frameRate: { ideal: 30, max: 60 } } });
   } catch (e) {
     const n = e && e.name;
     if (n === 'NotAllowedError' || n === 'SecurityError') msg('Kamera izni verilmedi. Ayarlar > Safari > Kamera bölümünden izin verip tekrar dene. Bu arada dokunarak oynayabilirsin.', true, 8000);
