@@ -18,7 +18,7 @@ const THREE_URLS = [
 ];
 
 // ---------------------------------------------------------------- settings
-const DEF = { density: isMobile ? 7000 : 12000, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false, flow: 0.75, silent: true, mirror: 0, ghost: true };
+const DEF = { density: isMobile ? 6000 : 9000, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false, flow: 0.75, silent: true, mirror: 0, ghost: true };
 let S = { ...DEF };
 let hadSaved = false;
 try { const raw = localStorage.getItem('kf-settings'); hadSaved = !!raw; Object.assign(S, JSON.parse(raw || '{}')); } catch (e) {}
@@ -1096,8 +1096,8 @@ void main(){
         float thin = clamp(2.0 * w / aa, 0.35, 1.0);
         float core = max(cov, (1.0 - smoothstep(0.0, aa * 1.2, max(d, 0.0))) * thin);
         float glow = exp(-max(d, 0.0) / (aa * 1.6 + 0.012));
-        vec3 hot = mix(vCol, white, 0.45 + 0.4 * smoothstep(0.35, 1.0, u));
-        col = hot * core * 1.3 + vCol * glow * 0.55;
+        vec3 hot = mix(vCol, white, 0.12 + 0.3 * smoothstep(0.55, 1.0, u));
+        col = hot * core * 0.9 + vCol * glow * 0.16;
       } else {
         float d = length(vec2(u - 0.2, vw)) - 0.07;
         float core = clamp(0.5 - d / aa, 0.0, 1.0);
@@ -1106,7 +1106,7 @@ void main(){
     } else {
       float f = 1.0 + u;
       float g = exp(-vw * vw / (aa * aa * 2.0 + 0.0004));
-      col = vCol * g * f * f * (t > 2.5 ? 1.1 : 0.6) * smoothstep(0.0, 0.5, vTrail);
+      col = vCol * g * f * f * (t > 2.5 ? 0.8 : 0.35) * smoothstep(0.0, 0.5, vTrail);
     }
     col *= 1.0 - smoothstep(vHalf * 0.8, vHalf, vw);
   } else {
@@ -1242,7 +1242,7 @@ async function initGL() {
   geo.setAttribute('iPos', aPos); geo.setAttribute('iDir', aDir); geo.setAttribute('iSeed', new THREE.InstancedBufferAttribute(seed, 1));
   geo.setAttribute('iType', new THREE.InstancedBufferAttribute(ptype, 1)); geo.setAttribute('iCol', new THREE.InstancedBufferAttribute(pcol, 3));
   geo.instanceCount = count;
-  mat = new THREE.ShaderMaterial({ vertexShader: VERT6, fragmentShader: FRAG6, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  mat = new THREE.ShaderMaterial({ vertexShader: VERT6, fragmentShader: FRAG6, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uLen: { value: 0.15 }, uWid: { value: 0.1 }, uTrail: { value: 0.12 }, uPx: { value: 0.002 }, uTime: { value: 0 }, uGain: { value: 1 }, uC1: { value: new THREE.Vector3() }, uC2: { value: new THREE.Vector3() }, uC3: { value: new THREE.Vector3() } } });
   mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
   scene.add(mesh);
@@ -1350,7 +1350,7 @@ function render() {
     aD.clearUpdateRanges(); aD.addUpdateRange(0, count * 3); aD.needsUpdate = true;
     mat.uniforms.uLen.value = 0.2 * S.size * worldScale;
     mat.uniforms.uPx.value = (2 * Math.tan(FOV / 2 * Math.PI / 180)) / (H * pr);
-    mat.uniforms.uGain.value = Math.pow(S.glow, 1.35) * Math.max(0.65, Math.min(1.35, Math.sqrt(7000 / count)));
+    mat.uniforms.uGain.value = 0.62 * Math.pow(S.glow, 1.35) * Math.max(0.45, Math.min(1.3, 6000 / count));
     const u = bg.mat.uniforms;
     par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
     u.uTime.value = time; u.uRes.value.set(W * pr, H * pr); u.uSpace.value = S.space; u.uPar.value.set(par.x, par.y); mat.uniforms.uTime.value = time;
@@ -1410,7 +1410,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · v23`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · v24`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -1425,7 +1425,11 @@ function buildAudio(c) {
   snd.ctx = c;
   const comp = c.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.3;
-  comp.connect(c.destination);
+  // master: gentle glue compressor, then a brick-wall limiter so stacked spells never clip, then a soft top cut so noise never hisses
+  const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+  const shelf = c.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 7500; shelf.gain.value = -4;
+  const warm = c.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 140; warm.gain.value = 2;
+  comp.connect(lim); lim.connect(shelf); shelf.connect(warm); warm.connect(c.destination);
   const G = v => { const g = c.createGain(); g.gain.value = v; return g; };
   snd.bus = G(1); snd.bus.connect(comp);
   snd.revIn = G(1);
@@ -1440,7 +1444,10 @@ function buildAudio(c) {
   const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 350;
   snd.airF = c.createBiquadFilter(); snd.airF.type = 'bandpass'; snd.airF.frequency.value = 900; snd.airF.Q.value = 0.9;
   snd.air = G(0);
-  n1.connect(hp); hp.connect(snd.airF); snd.airF.connect(snd.air); snd.air.connect(snd.fxBus); n1.start();
+  // the swarm flutters: a fast wobble on the air layer, like many blades cutting the air at once
+  const flut = G(1), lfo = c.createOscillator(), lfoG = G(0.35); lfo.frequency.value = 13; lfo.connect(lfoG); lfoG.connect(flut.gain); lfo.start();
+  n1.connect(hp); hp.connect(snd.airF); snd.airF.connect(flut); flut.connect(snd.air); snd.air.connect(snd.fxBus); n1.start();
+  snd.voices = [];
 }
 function audioUnlock() {
   if (!(S.vol > 0 || S.music > 0)) return;
@@ -1468,6 +1475,12 @@ function setMusic(v) {
 let sndAt = null; // world x of the spell that makes the next sounds, or null for the hand
 function outNode(amp, wet = 0.25, mus = false) {
   const c = snd.ctx, g = c.createGain(); g.gain.value = amp;
+  // voice budget: when many effects pile up, the quietest new ones are dropped instead of turning into mush
+  if (!mus && snd.voices) {
+    const now = c.currentTime; while (snd.voices.length && now - snd.voices[0] > 0.9) snd.voices.shift();
+    if (snd.voices.length > 26 && amp < 0.25) return g; // not connected: silent
+    snd.voices.push(now);
+  }
   let o = g;
   if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, (sndAt !== null ? sndAt : ctl.cx) / (halfW || 1) * (sndAt !== null ? 0.8 : 0.6) + (Math.random() - 0.5) * 0.2)); g.connect(p); o = p; }
   o.connect(mus ? snd.musBus : snd.fxBus);
@@ -1510,6 +1523,20 @@ function boom(amp = 0.6, f0 = 95) {
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(120, t + 0.4);
   const g2 = c.createGain(); env(g2, t, 0.005, 0.8, 0.45);
   const s = noiseSrc(t, 0.5); s.connect(lp); lp.connect(g2); g2.connect(out);
+  // a short click on top and a deep sub below give every hit a clear start and weight
+  const ck = c.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 2500; const g3 = c.createGain(); env(g3, t, 0.001, 0.5, 0.03);
+  const s2 = noiseSrc(t, 0.05); s2.connect(ck); ck.connect(g3); g3.connect(out);
+  const sub = c.createOscillator(), g4 = c.createGain(); sub.type = 'sine'; sub.frequency.setValueAtTime(58, t); sub.frequency.exponentialRampToValueAtTime(36, t + 0.35);
+  env(g4, t, 0.008, 0.7, 0.4); sub.connect(g4); g4.connect(out); sub.start(t); sub.stop(t + 0.45);
+}
+// a flock of blades: a few quick metallic tings, slightly apart, never the same twice
+function blades(amp = 0.12, n = 4) {
+  if (!sndOK()) return;
+  const c = snd.ctx;
+  for (let k = 0; k < n; k++) {
+    const t = c.currentTime + k * (0.03 + Math.random() * 0.05), f = 1900 + Math.random() * 1500, out = outNode(amp * (1 - k * 0.15), 0.45);
+    [1, 2.76, 5.4].forEach((r, q) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f * r; env(g, t, 0.002, 0.5 / (1 + q * 1.6), 0.35 / (1 + q)); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4); });
+  }
 }
 // slow soft chord that fades in and out
 function swell(freqs, amp = 0.2, dur = 1.6, mus = false, delay = 0) {
@@ -1621,8 +1648,8 @@ function soundForMode(k, prev) {
   switch (k) {
     case 'shield': whoosh(0.3, 0.5, 280, 1500); crackle(0.16, 0.6, 34, 1.5); swell([146.83, 220], 0.08, 1.1); break;
     case 'sigil': choir([146.83, 220, 293.66, 440], 0.3, 2.6); crackle(0.13, 1.4, 50, -0.5); whoosh(0.28, 1.0, 300, 2200); break;
-    case 'point': whoosh(0.28, 0.35, 1400, 4200); break;
-    case 'sword': whirr(0.3, 0.8); break;
+    case 'point': whoosh(0.28, 0.35, 1400, 4200); blades(0.07, 3); break;
+    case 'sword': whirr(0.3, 0.8); blades(0.1, 5); break;
     case 'rain': rainfall(0.32, 1.5); break;
     case 'wall': boom(0.2, 120); whoosh(0.28, 0.45, 700, 2600); crackle(0.12, 0.4, 24, 1); break;
     case 'wings': whoosh(0.36, 0.32, 450, 1500); whoosh(0.3, 0.32, 450, 1500, 0.3); break;
@@ -1630,7 +1657,7 @@ function soundForMode(k, prev) {
     case 'beam': zap(0.18); crackle(0.12, 0.6, 28, 1); break;
     case 'fist': boom(0.2, 140); break;
     case 'palm': swell([220, 329.63], 0.06, 0.9); whoosh(0.2, 0.6, 500, 1800); break;
-    case 'two': whoosh(0.2, 0.5, 600, 2000); break;
+    case 'two': whoosh(0.2, 0.5, 600, 2000); blades(0.06, 3); break;
   }
 }
 function portalSound() { crackle(0.2, 1.2, 70, -1); whoosh(0.38, 1.1, 200, 2400); swell([293.66, 440], 0.08, 1.6); }
@@ -2012,10 +2039,11 @@ function gameToggle(on) {
   document.body.classList.toggle('game', on); const b = $('#bGame'); if (b) b.classList.toggle('on', on);
   game.targets.length = 0; game.pops.length = 0; game.bolts.length = 0; game.pows.length = 0; game.boss = null; game.banner = null; game.paused = false;
   hideGameOver(); hideGameMenu();
-  if (on) showGameMenu();
+  if (on) { document.body.classList.remove('menu'); showGameMenu(); }
   else { game.phase = 'off'; msg('Oyun kapandı.', false, 1800); }
 }
 function gameStart(mode = game.pick || game.mode) {
+  document.body.classList.remove('menu'); closeSheets();
   game.pick = GMODES[mode] ? mode : 'adv'; game.daily = false; GR = Math.random;
   game.mode = game.pick === 'daily' ? 'adv' : game.pick;
   Object.assign(game, { phase: 'count', cd: 3.2, lastCd: 4, score: 0, combo: 0, maxCombo: 0, comboT: -9, wave: 1, level: 1, quota: 0, spawned: 0, broke: 0, blocked: 0,
@@ -3235,7 +3263,7 @@ function throwLaunch(x, y, dx, dy, pw, push = false) {
   pw = Math.max(0.15, Math.min(1, pw));
   const sp = (11 + 15 * pw) * worldScale;
   Object.assign(TH, { on: true, fired: false, t: 0, x, y, x0: x, y0: y, dx: ux, dy: uy, vx: ux * sp, vy: uy * sp, pw, push, tr: [], hits: 0, pierce: pw > 0.7 ? 3 : pw > 0.4 ? 2 : 1, lock, hitSet: new Set(), blown: false });
-  sndAt = x; whoosh(0.16, 0.1, 380, 1300); whoosh(0.5 + 0.35 * pw, 0.45 + 0.25 * pw, 3600, 190, TH_WIND * 0.8); boom(0.08 + 0.12 * pw, 125); crackle(0.07 + 0.08 * pw, 0.35, 16, 2); sndAt = null;
+  sndAt = x; whoosh(0.16, 0.1, 380, 1300); whoosh(0.5 + 0.35 * pw, 0.45 + 0.25 * pw, 3600, 190, TH_WIND * 0.8); boom(0.08 + 0.12 * pw, 125); crackle(0.07 + 0.08 * pw, 0.35, 16, 2); blades(0.08 + 0.08 * pw, 5); sndAt = null;
   buzz(Math.round(12 + 20 * pw)); ctl.energy = 1.5; ctl.charge = 0;
 }
 function throwTick(dt) {
@@ -3710,10 +3738,11 @@ function buildUI() {
 
   $('#bCam').onclick = async () => { closeSheets(); if (camOn) { camPause(); msg('El takibi kapandı.', false, 1800); } else await startCamera(); };
   $('#bMenu').onclick = () => { const open = document.body.classList.toggle('menu'); if (!open) closeSheets(); };
-  $('#bShape').onclick = () => toggleSheet('#shShape');
   $('#bPal').onclick = () => toggleSheet('#shPal');
   $('#bSet').onclick = () => toggleSheet('#shSet');
-  $('#bHelp').onclick = () => toggleSheet('#shHelp');
+  // tabs inside a sheet
+  document.addEventListener('click', e => { const b = e.target.closest('.tabs button'); if (!b) return; const bar = b.parentNode, sh = bar.parentNode;
+    bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
   $('#bFs').onclick = () => {
@@ -3731,7 +3760,7 @@ function buildUI() {
   $('#goClose').onclick = () => gameToggle(false);
   $('#gmList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) gameStart(b.dataset.m); });
   $('#gmClose').onclick = () => gameToggle(false);
-  $('#goCam').onclick = async () => { $('#intro').classList.add('hide'); const ok = await startCamera(); if (ok && !tut.on) setTimeout(() => { if (!localStorage.getItem('kf-help7')) { toggleSheet('#shHelp'); try { localStorage.setItem('kf-help7', '1'); } catch (e) {} } }, 400); };
+  $('#goCam').onclick = async () => { $('#intro').classList.add('hide'); const ok = await startCamera(); if (ok && !tut.on) setTimeout(() => { if (!localStorage.getItem('kf-help7')) { openBook('bkHelp'); try { localStorage.setItem('kf-help7', '1'); } catch (e) {} } }, 400); };
   $('#goTouch').onclick = () => { $('#intro').classList.add('hide'); msg('Sürükle, basılı tut, çift dokun.', false, 3000); };
 
   addEventListener('pointerdown', onDown, { passive: true });
@@ -3867,18 +3896,25 @@ function pracDone() {
   tutShow('✨', x.n + ' tamam!', '', false); setTimeout(tutHide, 1600);
   [587.33, 739.99, 880].forEach((f, i) => bell(f, 0.08, 1.1, i * 0.08)); fxBurst(ctl.cx, ctl.cy, 0.5);
 }
+function openBook(tab) {
+  bookRender(); closeSheets(); $('#shBook').classList.add('show'); $('#scrim').classList.add('show'); sheetOpen = true;
+  if (tab) { const b = $('#shBook .tabs [data-t=' + tab + ']'); if (b) b.click(); }
+}
 function bookRender() {
   const el = $('#bookList'); if (!el) return;
   el.innerHTML = GESTS.map(x => `<li><b>${x.ic}</b><div><p>${x.n} <small>${(GST[x.k] || 0).toLocaleString('tr-TR')} kez</small></p><span>${x.how}</span></div><div class="bk"><button class="ghost" data-try="${x.k}">Dene</button>${x.g ? `<button class="ghost${TEACH.data[x.g] ? ' on' : ''}" data-teach="${x.g}">${TEACH.data[x.g] ? 'Yeniden öğret' : 'Öğret'}</button>` : ''}</div></li>`).join('');
 }
 function bookInit() {
   const sh = document.createElement('section'); sh.id = 'shBook'; sh.className = 'sheet';
-  sh.innerHTML = `<header>Büyü Kitabı <small>Her hareketi dene. Oyun bir hareketini karıştırıyorsa Öğret'e bas ve 3 saniye göster: o hareket bundan sonra senin elinden tanınır.</small></header><ul id="bookList" class="book"></ul><div class="row"><button id="bTeachClr" class="ghost">Öğretilenleri sil</button></div>`;
+  sh.innerHTML = `<header>Büyü Kitabı</header><div class="tabs"><button class="on" data-t="bkMoves">Hareketler</button><button data-t="bkHelp">Nasıl oynanır</button></div>
+<div id="bkMoves" class="tab on"><p class="perf">Her hareketi dene. Oyun bir hareketini karıştırıyorsa Öğret'e bas ve 3 saniye göster: o hareket bundan sonra senin elinden tanınır.</p><ul id="bookList" class="book"></ul><div class="row"><button id="bTeachClr" class="ghost">Öğretilenleri sil</button></div></div>
+<div id="bkHelp" class="tab"></div>`;
+  const tpl = $('#helpTpl'); if (tpl) sh.querySelector('#bkHelp').appendChild(tpl.content.cloneNode(true));
   document.body.insertBefore(sh, $('#scrim'));
   const b = document.createElement('button'); b.id = 'bBook'; b.title = 'Büyü Kitabı';
   b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span>Kitap</span>';
   $('#bar').insertBefore(b, $('#bSet'));
-  b.onclick = () => { bookRender(); toggleSheet('#shBook'); };
+  b.onclick = () => { if ($('#shBook').classList.contains('show')) closeSheets(); else openBook(); };
   sh.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.try) pracStart(t.dataset.try); else if (t.dataset.teach) teachStart(t.dataset.teach); });
   $('#bTeachClr').onclick = () => { TEACH.data = {}; teachCount(); lsSet('kf-teach', {}); bookRender(); msg('Öğretilen hareketler silindi, kurallar yine tek başına çalışıyor.', false, 2600); };
 }

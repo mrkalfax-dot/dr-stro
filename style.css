@@ -20,7 +20,7 @@ body.idle .bar{opacity:.18}
 .msg.show{opacity:1}
 .msg.err{background:rgba(90,20,30,.9)}
 
-.intro{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:radial-gradient(ellipse at center,rgba(4,5,12,.15),rgba(4,5,12,.7));transition:opacity .5s}
+.intro{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:radial-gradient(ellipse at center,rgba(4,5,12,.86),rgba(4,5,12,.95));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .5s}
 .intro.hide{opacity:0;pointer-events:none}
 .introBox{width:min(88vw,380px);text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;padding:0 0 env(safe-area-inset-bottom)}
 .intro h1{font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.5px;background:linear-gradient(180deg,#fff6e0,#ffc46a 55%,#ff7a1a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 40px rgba(255,150,60,.25)}
@@ -143,3 +143,10 @@ body.tuning .menuBtn,body.tuning .bar{opacity:0;pointer-events:none}
 .book .bk{display:flex;flex-direction:column;gap:4px}
 .book .bk button{padding:4px 10px;font-size:12px}
 #palGrid button.lock{opacity:.45}
+
+.tabs{display:flex;gap:4px;padding:3px;margin:0 0 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+.tabs button{flex:1;padding:7px 6px;border-radius:9px;font-size:13px;color:#b9c4bd}
+.tabs button.on{background:rgba(255,255,255,.12);color:#ffd9a0;font-weight:600}
+.tab{display:none}.tab.on{display:block}
+.sheet header small b{color:#ffd9a0;font-weight:600}
+.bar{z-index:9}
