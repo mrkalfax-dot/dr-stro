@@ -33,9 +33,9 @@ function hideGameOver() { const g = $('#gameOver'); if (g) g.classList.remove('s
 function hideGameMenu() { const g = $('#gameStart'); if (g) g.classList.remove('show'); }
 function showGameMenu() {
   const g = $('#gameStart'); if (!g) return;
-  $('#gmList').innerHTML = Object.keys(GMODES).map(k => `<button data-m="${k}"><b>${GMODES[k].name}</b><span>${GMODES[k].desc}</span><i>En iyi ${bestOf(k).toLocaleString('tr-TR')}</i></button>`).join('');
+  $('#gmList').innerHTML = Object.keys(GMODES).map(k => `<button data-m="${k}"><b>${GMODES[k].name}</b><span>${GMODES[k].desc.split('.')[0]}.</span><i>${bestOf(k).toLocaleString('tr-TR')}</i></button>`).join('');
   const have = badgesHave();
-  $('#gmBadges').textContent = `Rozetler ${have.length}/${BADGES.length}` + (have.length ? ': ' + BADGES.filter(b => have.includes(b[0])).map(b => b[1]).join(', ') : '');
+  $('#gmBadges').textContent = `${have.length}/${BADGES.length} rozet`;
   hideGameOver(); g.classList.add('show'); game.phase = 'menu';
 }
 function gameToggle(on) {

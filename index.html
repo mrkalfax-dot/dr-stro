@@ -119,6 +119,9 @@
 </section>
 
 <template id="helpTpl">
+  <p class="sub">Büyü Arenası</p>
+  <div class="gmRunes"><span><svg viewBox="0 0 24 24"><path d="M5 6l7 12 7-12" style="stroke:#ff4a5a"/></svg>Bağla</span><span><svg viewBox="0 0 24 24"><path d="M5 18l7-12 7 12" style="stroke:#ff9a2a"/></svg>Alev okları</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14L5 18h14" style="stroke:#7ad8ff"/></svg>Şimşek</span><span><svg viewBox="0 0 24 24"><path d="M4 12h16" style="stroke:#ffd54a"/></svg>Kesik</span><span><svg viewBox="0 0 24 24"><path d="M12 4v16" style="stroke:#7dffb0"/></svg>Işık sütunu</span><span><svg viewBox="0 0 24 24"><path d="M19 6H5l14 12H5" style="stroke:#c9b8ff"/></svg>Girdap</span></div>
+  <p class="goHint">İşaret parmağınla havaya bu işaretleri çiz, işaret uyunca büyü kendiliğinden olur. Olmazsa yavaşla ya da parmağını kapat. Mühürleri hızlı uçan parçacıklarınla kır. Mor kürelere ve boss atışlarına açık elinin kalkanını tut, dokunmatikte iki parmakla. Yumruğunu sıkıp açınca patlama olur, mana dolunca bu patlama süper güce dönüşür. Parlayan simgelere elini götürüp güçlendirme topla. Esc ile duraklat.</p>
   <ul class="help">
     <li><b>Açık el ✋</b><span>Büyü kalkanı: avucunun önünde hat süslü bir mühür açılır. Yıldız geçmeli bir gülün çevresinde hat havasında süs halkaları döner. Elini çevirince kalkan da döner, parmak uçlarından kıvılcım saçılır.</span></li>
     <li><b>Fırlatma</b><span>Yumruğunu sık, kolunu savur ve elini açarak bırak. El önce kısa bir an geri çekilir, sonra ışıklı kuyruğu olan bir yıldız savurduğun yöne fırlar. Ne kadar hızlı savurursan o kadar güçlü gider; güçlü atış zırhı kırar ve iki üç mührü delip geçer. Çarptığı yerde patlar. Avucunu hızla ekrana itmek de en yakın mühre fırlatır. Oyunda atış, çizgisine en yakın mühre biraz kıvrılır.</span></li>
@@ -147,20 +150,20 @@
   </ul>
 </template>
 
-<div id="gameStart" class="go"><div class="goBox gm"><p class="goT">Büyü Arenası</p><div id="gmList" class="gmList"></div><div class="gmRunes"><span><svg viewBox="0 0 24 24"><path d="M5 6l7 12 7-12" style="stroke:#ff4a5a"/></svg>Bağla</span><span><svg viewBox="0 0 24 24"><path d="M5 18l7-12 7 12" style="stroke:#ff9a2a"/></svg>Alev okları</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14L5 18h14" style="stroke:#7ad8ff"/></svg>Şimşek</span><span><svg viewBox="0 0 24 24"><path d="M4 12h16" style="stroke:#ffd54a"/></svg>Kesik</span><span><svg viewBox="0 0 24 24"><path d="M12 4v16" style="stroke:#7dffb0"/></svg>Işık sütunu</span><span><svg viewBox="0 0 24 24"><path d="M19 6H5l14 12H5" style="stroke:#c9b8ff"/></svg>Girdap</span></div><p class="goHint">İşaret parmağınla havaya bu işaretleri çiz, işaret uyunca büyü kendiliğinden olur. Olmazsa yavaşla ya da parmağını kapat. Mühürleri hızlı uçan parçacıklarınla kır. Mor kürelere ve boss atışlarına açık elinin kalkanını tut, dokunmatikte iki parmakla. Yumruğunu sıkıp açınca patlama olur, mana dolunca bu patlama süper güce dönüşür. Parlayan simgelere elini götürüp güçlendirme topla. Esc ile duraklat.</p><small id="gmBadges"></small><div class="row"><button id="gmClose" class="ghost">Kapat</button></div></div></div>
+<div id="gameStart" class="go gmWrap"><div class="goBox gm"><p class="goT">Büyü Arenası <small id="gmBadges"></small></p><div id="gmList" class="gmList"></div><div class="row"><button id="gmHow" class="ghost">Nasıl oynanır</button><button id="gmClose" class="ghost">Kapat</button></div></div></div>
 <div id="gameOver" class="go"><div class="goBox"><p class="goT" id="goT">Oyun bitti</p><b id="goScore">0</b><span id="goRank"></span><small id="goBest"></small><div id="goStats" class="goStats"></div><small id="goBadges" class="goBadges"></small><div class="row"><button id="goAgain" class="big">Tekrar oyna</button><button id="goModes" class="ghost">Mod seç</button></div><button id="goClose" class="ghost goX">Kapat</button></div></div>
 
 <div id="scrim" class="scrim"></div>
-<script defer src="js/01-core.js?v=32"></script>
-<script defer src="js/02-hands.js?v=32"></script>
-<script defer src="js/03-render.js?v=32"></script>
-<script defer src="js/04-sound.js?v=32"></script>
-<script defer src="js/05-magic.js?v=32"></script>
-<script defer src="js/06-game.js?v=32"></script>
-<script defer src="js/07-runes.js?v=32"></script>
-<script defer src="js/08-loop-moves-input.js?v=32"></script>
-<script defer src="js/09-ui.js?v=32"></script>
-<script defer src="js/10-extras.js?v=32"></script>
-<script defer src="js/11-boot.js?v=32"></script>
+<script defer src="js/01-core.js?v=34"></script>
+<script defer src="js/02-hands.js?v=34"></script>
+<script defer src="js/03-render.js?v=34"></script>
+<script defer src="js/04-sound.js?v=34"></script>
+<script defer src="js/05-magic.js?v=34"></script>
+<script defer src="js/06-game.js?v=34"></script>
+<script defer src="js/07-runes.js?v=34"></script>
+<script defer src="js/08-loop-moves-input.js?v=34"></script>
+<script defer src="js/09-ui.js?v=34"></script>
+<script defer src="js/10-extras.js?v=34"></script>
+<script defer src="js/11-boot.js?v=34"></script>
 </body>
 </html>

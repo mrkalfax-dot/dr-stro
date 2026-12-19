@@ -24,7 +24,9 @@ function lmToWorld(lm, out) {
   const gx = Math.min(1 / vidScaleX, 1.8), gy = Math.min(1 / vidScaleY, 1.8);
   const sx = (x - 0.5) * gx + 0.5, sy = (lm.y - 0.5) * gy + 0.5;
   rawS[0] = sx; rawS[1] = sy;
-  const k = S.sens;
+  // the stretch from the crop and the sensitivity multiply; together they must never shrink the
+  // usable part of the picture to a patch the hand keeps falling out of
+  const k = Math.min(S.sens, 2.4 / Math.max(gx, gy));
   out[0] = Math.max(-halfW * 1.15, Math.min(halfW * 1.15, (sx * 2 - 1) * halfW * k));
   out[1] = Math.max(-halfH * 1.15, Math.min(halfH * 1.15, (1 - sy * 2) * halfH * k));
 }
@@ -34,11 +36,20 @@ function pickHands(res, L) {
   if (S.hand === 'one') { let bi = 0, bs = -1; L.forEach((lm, i) => { const s = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y); if (s > bs) { bs = s; bi = i; } }); return [L[bi]]; }
   // the hand model expects a mirrored picture; the front camera picture we give it is not mirrored, so its labels are swapped
   const want = S.hand === 'right' ? 'Left' : 'Right', HD = res.handednesses || res.handedness || [];
-  return L.filter((lm, i) => { const c = HD[i] && HD[i][0]; return c && c.categoryName === want; }).slice(0, 1);
+  const hit = L.filter((lm, i) => { const c = HD[i] && HD[i][0]; return c && c.categoryName === want; }).slice(0, 1);
+  if (hit.length) return hit;
+  // the label is not always right; rather than lose the hand entirely, follow the biggest one
+  let bi = 0, bs = -1; L.forEach((lm, i) => { const s = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y); if (s > bs) { bs = s; bi = i; } });
+  return [L[bi]];
 }
 const PRED = 0.03; // seconds of look-ahead for the pointer, about one camera frame
 function processLandmarks(res, now) {
   let L = res.landmarks || [];
+  if (L.length && S.hand !== 'both') {
+    HT.dropT = HT.dropT || 0;
+    if (!nHands) { if (!HT.dropT) HT.dropT = now; else if (now - HT.dropT > 4000) { HT.dropT = 0; S.hand = 'both'; save(); if (window.markToggles) window.markToggles(); msg('Elini göremediğim için "Eller" ayarını ikisine birden döndürdüm.', false, 4000); } }
+    else HT.dropT = 0;
+  }
   if (S.hand !== 'both' && L.length) L = pickHands(res, L);
   const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
   const dist = (a, b) => Math.hypot((a.x - b.x) * vw, (a.y - b.y) * vh);
@@ -274,7 +285,8 @@ function detect(now) {
       if (M[other] && M[other] < HT.ms * 0.8) { rebuildHands(other, 'El takibi daha hızlı motora geçti.'); return; }
     }
     processLandmarks(res, now);
-    if (nHands) HT.sawT = now; else if (HT.sawT === undefined) HT.sawT = now;
+    if (nHands) { HT.sawT = now;
+      if (S.magic < 0.02 && !S.ghost && now - (HT.blindT || 0) > 60000) { HT.blindT = now; msg('Elini görüyorum ama Büyü halkaları kapalı, o yüzden ekranda bir şey belirmiyor. Ayar > Büyü bölümünden aç.', false, 7000); } } else if (HT.sawT === undefined) HT.sawT = now;
     else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
       msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }

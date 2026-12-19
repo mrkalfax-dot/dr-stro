@@ -1,7 +1,9 @@
 // TAARRUZ · ui (classic script; shares the page's top-level names with the other js/ files, loaded in order)
 'use strict';
 // ---------------------------------------------------------------- UI wiring
-function closeSheets() { document.querySelectorAll('.sheet.show').forEach(s => s.classList.remove('show')); $('#scrim').classList.remove('show'); document.body.classList.remove('tuning'); sheetOpen = false; }
+let keepShape = null, keepPal = null, gmReopen = false;
+function closeSheets() {
+  if (gmReopen) { gmReopen = false; if (game.phase === 'menu') $('#gameStart').classList.add('show'); } document.querySelectorAll('.sheet.show').forEach(s => s.classList.remove('show')); $('#scrim').classList.remove('show'); document.body.classList.remove('tuning'); sheetOpen = false; }
 function toggleSheet(id) {
   const s = $(id), open = s.classList.contains('show'); closeSheets();
   if (!open) { s.classList.add('show'); $('#scrim').classList.add('show'); sheetOpen = true; }
@@ -99,7 +101,7 @@ function buildUI() {
     const m = $('#bPshuf'); m.classList.toggle('on', !!S.pshuf); m.textContent = S.pshuf ? 'Karıştır açık · 8 saniyede bir yeni renkler' : 'Karıştır';
   };
   const pick = (key, i) => {
-    if (S.pshuf) { S.pshuf = false; S.mix = false; S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); }
+    if (S.pshuf) { S.pshuf = false; S.mix = false; keepPal = null; S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); }
     if (key === 'pals' && PALETTES[i].need && badgesHave().length < PALETTES[i].need) { msg(PALETTES[i].name + ' ' + PALETTES[i].need + ' rozetle açılır. Şu an ' + badgesHave().length + ' rozetin var.', false, 3000); return; }
     let a = S[key];
     if (!S.mix) a = [i];
@@ -112,15 +114,30 @@ function buildUI() {
   $('#typeGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick('types', +b.dataset.i); });
   shufPal = () => { S.mix = true; S.types = shuffle(PTYPES.length, 2); S.pals = shuffle(PALETTES.length, 8).filter(i => !PALETTES[i].need || badgesHave().length >= PALETTES[i].need).slice(0, 3); S.palette = S.pals[0]; applyPalette(); markPal(); };
   shufShape = () => { S.smix = true; S.morph = false; S.shapes = shuffle(SHAPES.length, 2 + (Math.random() * 2 | 0)); S.shape = S.shapes[0]; morph.cur = S.shape; lastF.fill(-1); ctl.energy = Math.max(ctl.energy, 1); markShape(); };
-  $('#bPshuf').onclick = () => { S.pshuf = !S.pshuf; if (S.pshuf) { shufPal(); whoosh(0.25, 0.6, 500, 2200); } else { S.mix = false; S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); S.palette = S.pals[0]; applyPalette(); } markPal(); save(); shuf.t = 0; };
+  $('#bPshuf').onclick = () => {
+    S.pshuf = !S.pshuf;
+    if (S.pshuf) { keepPal = { palette: S.palette, pals: S.pals.slice(), types: S.types.slice() }; shufPal(); whoosh(0.25, 0.6, 500, 2200); }
+    else {
+      S.mix = false;
+      if (keepPal) { S.types = keepPal.types.slice(); S.pals = keepPal.pals.slice(); S.palette = keepPal.palette; keepPal = null; }
+      else { S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); S.palette = S.pals[0]; }
+      applyPalette();
+    }
+    markPal(); save(); shuf.t = 0;
+  };
   $('#bGame').onclick = () => { closeSheets(); gameToggle(!game.on); };
   markShape(); markPal();
   $('#shapeGrid').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
-    S.shuf = false; S.smix = false; S.morph = false; setShape(i);
+    S.shuf = false; S.smix = false; S.morph = false; keepShape = null; setShape(i);
     markShape();
   });
-  $('#bShuf').onclick = () => { S.shuf = !S.shuf; if (S.shuf) { shufShape(); whoosh(0.25, 0.6, 500, 2200); } else { S.smix = false; setShape(S.shapes[0]); } markShape(); save(); shuf.t = 0; };
+  $('#bShuf').onclick = () => {
+    S.shuf = !S.shuf;
+    if (S.shuf) { keepShape = { shape: S.shape, shapes: S.shapes.slice() }; shufShape(); whoosh(0.25, 0.6, 500, 2200); }
+    else { S.smix = false; if (keepShape) { S.shapes = keepShape.shapes.slice(); setShape(keepShape.shape); keepShape = null; } else setShape(S.shapes[0]); }
+    markShape(); save(); shuf.t = 0;
+  };
   $('#palGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick('pals', +b.dataset.i); });
   window.__markShape = markShape;
 
@@ -135,7 +152,7 @@ function buildUI() {
   const tuneOff = () => { clearTimeout(tuneT); tuneT = setTimeout(() => { document.body.classList.remove('tuning'); sets.forEach(x => x.classList.remove('active')); }, 900); };
   sets.forEach(lb => {
     const k = lb.dataset.k, inp = lb.querySelector('input');
-    inp.addEventListener('pointerdown', () => tuneOn(lb));
+    inp.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') tuneOn(lb); });
     inp.addEventListener('input', () => {
       tuneOn(lb);
       S[k] = +inp.value; lb.querySelector('b').textContent = FMT[k](S[k]);
@@ -153,7 +170,7 @@ function buildUI() {
   });
   syncSliders(); uiSync = syncSliders;
   if (!renderer) $('#shSet [data-k=density] input').max = 3000;
-  const markToggles = () => { $('#bMcol').textContent = S.mcol ? 'Büyü rengi: parçacıklarla aynı' : 'Büyü rengi: ateş turuncusu'; $('#bShake').textContent = S.shake ? 'Sarsıntı ve titreşim açık' : 'Sarsıntı ve titreşim kapalı'; $('#bShake').classList.toggle('on', !!S.shake);
+  const markToggles = window.markToggles = () => { $('#bMcol').textContent = S.mcol ? 'Büyü rengi: parçacıklarla aynı' : 'Büyü rengi: ateş turuncusu'; $('#bShake').textContent = S.shake ? 'Sarsıntı ve titreşim açık' : 'Sarsıntı ve titreşim kapalı'; $('#bShake').classList.toggle('on', !!S.shake);
     const bh = $('#bHand'); if (bh) { bh.textContent = HAND_LBL[S.hand]; bh.classList.toggle('on', S.hand !== 'both'); }
     const bc = $('#bCvd'); if (bc) { bc.textContent = S.cvd ? 'Renk dostu büyü renkleri açık' : 'Renk dostu büyü renkleri kapalı'; bc.classList.toggle('on', S.cvd); }
     const bs = $('#bSilent'); if (bs) { bs.textContent = S.silent ? 'Sessiz modda da çal: açık' : 'Sessiz modda da çal: kapalı'; bs.classList.toggle('on', S.silent); }
@@ -196,6 +213,7 @@ function buildUI() {
   $('#goClose').onclick = () => gameToggle(false);
   $('#gmList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) gameStart(b.dataset.m); });
   $('#gmClose').onclick = () => gameToggle(false);
+  $('#gmHow').onclick = () => { $('#gameStart').classList.remove('show'); gmReopen = true; openBook('bkHelp'); };
   $('#goCam').onclick = async () => { $('#intro').classList.add('hide'); const ok = await startCamera(); if (ok && !tut.on) setTimeout(() => { if (!localStorage.getItem('kf-help7')) { openBook('bkHelp'); try { localStorage.setItem('kf-help7', '1'); } catch (e) {} } }, 400); };
   $('#goTouch').onclick = () => { $('#intro').classList.add('hide'); msg('Sürükle, basılı tut, çift dokun.', false, 3000); };
 

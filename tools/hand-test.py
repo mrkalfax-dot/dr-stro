@@ -67,6 +67,14 @@ async def main():
                 await pg.evaluate("window.__pose = 'point'"); await pg.wait_for_timeout(1200)
                 check(label + ': pointing finger is read', (await pg.evaluate("hands[0].g")) == 'point', await pg.evaluate("hands[0].g"))
                 await pg.evaluate("window.__pose = 'palm'"); await pg.wait_for_timeout(900)
+                # no setting may silence the camera: every "which hands" choice must still follow a hand
+                for hv in ('one', 'right', 'left', 'both'):
+                    await pg.evaluate(f"S.hand = '{hv}'"); await pg.wait_for_timeout(700)
+                    check(label + f': hand still followed with Eller={hv}', (await pg.evaluate("nHands")) == 1)
+                await pg.evaluate("S.sens = 2"); await pg.evaluate("window.__ox = -0.1"); await pg.wait_for_timeout(1000)
+                sx = await pg.evaluate("[ctl.cx, halfW]")
+                check(label + ': highest sensitivity keeps the hand on screen', abs(sx[0]) < sx[1], [round(sx[0], 2), round(sx[1], 2)])
+                await pg.evaluate("S.sens = 1.2; window.__ox = 0")
                 # how fast it runs with a hand on screen
                 await pg.wait_for_timeout(2500)
                 perf = await pg.evaluate("[Math.round(perf.fps), Math.round(perf.p90), count, +pr.toFixed(2), bloomOn()]")
