@@ -32,6 +32,7 @@ if (!hadSaved && RM) { S.shake = false; S.bloom = 0.3; }
 if (!(S.bloom >= 0 && S.bloom <= 1)) S.bloom = DEF.bloom;
 if (!['both', 'one', 'right', 'left'].includes(S.hand)) S.hand = 'both';
 S.cvd = !!S.cvd;
+S.morph = false; S.shuf = !!S.shuf; S.pshuf = !!S.pshuf; if (!S.shuf) S.smix = false; if (!S.pshuf) S.mix = false;
 if (!(S.flow >= 0 && S.flow <= 1)) S.flow = DEF.flow;
 if (typeof S.silent !== 'boolean') S.silent = true;
 if (!(S.mirror >= 0 && S.mirror <= 0.5)) S.mirror = 0;
@@ -286,7 +287,9 @@ function activeShapes() {
   else for (const k of S.shapes) actI.push(k);
   return actI.length;
 }
+const shuf = { t: 0 }; let shufPal = null, shufShape = null;
 function morphTick(dt) {
+  if ((S.shuf || S.pshuf) && (shuf.t += dt) > 8) { shuf.t = 0; if (S.shuf && shufShape) shufShape(); if (S.pshuf && shufPal) shufPal(); whoosh(0.18, 0.8, 400, 2000); }
   if (!S.morph) { morph.t = 0; return; }
   morph.t += dt;
   if (morph.t < 8) return;
@@ -726,6 +729,8 @@ function updateControl(dt, now) {
     twoAng = null;
     const gk = game.on && game.phase === 'play'; desired = { key: 'none', x: gk ? ctl.cx : 0, y: gk ? ctl.cy : 0, z: 0, scale: touch.scale || 1, fist: 0, slow: true };
   }
+  // while the look picker is open, the shape floats above it so you see what you pick
+  if (desired && (desired.key === 'none' || desired.slow) && sheetOpen && $('#shPal').classList.contains('show')) { desired.y = halfH * 0.42; desired.x = 0; desired.slow = false; }
   if (desired) {
     setModeKey(TH.on ? 'throw' : desired.key);
     const tracked = desired.key !== 'none' && !desired.slow;
@@ -1410,7 +1415,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · v24`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · v25`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -1648,7 +1653,7 @@ function soundForMode(k, prev) {
   switch (k) {
     case 'shield': whoosh(0.3, 0.5, 280, 1500); crackle(0.16, 0.6, 34, 1.5); swell([146.83, 220], 0.08, 1.1); break;
     case 'sigil': choir([146.83, 220, 293.66, 440], 0.3, 2.6); crackle(0.13, 1.4, 50, -0.5); whoosh(0.28, 1.0, 300, 2200); break;
-    case 'point': whoosh(0.28, 0.35, 1400, 4200); blades(0.07, 3); break;
+    case 'point': break; // pointing, dragging and drawing runes stay silent
     case 'sword': whirr(0.3, 0.8); blades(0.1, 5); break;
     case 'rain': rainfall(0.32, 1.5); break;
     case 'wall': boom(0.2, 120); whoosh(0.28, 0.45, 700, 2600); crackle(0.12, 0.4, 24, 1); break;
@@ -1688,7 +1693,7 @@ function audioTick(dt, now) {
   gmusTick();
   if (!sndOK()) { if (snd.air) snd.air.gain.setTargetAtTime(0, snd.ctx.currentTime, 0.1); return; }
   const t = snd.ctx.currentTime, x = Math.max(0, Math.min(1, (snd.hv - 2) / 10));
-  snd.air.gain.setTargetAtTime(0.28 * Math.pow(x, 1.4), t, 0.08);
+  snd.air.gain.setTargetAtTime(0, t, 0.08); // no hiss from moving the hand or dragging
   snd.airF.frequency.setTargetAtTime(600 + 2600 * x, t, 0.08);
   if (snd.chg) {
     const ch = ctl.charge;
@@ -2986,7 +2991,7 @@ function slashSeg(x0, y0, x1, y1, sp) {
     if (B.armor > 0) B.armor = Math.max(0, B.armor - 0.08); else B.hp -= 0.012 * dm / B.tough;
     rune.cuts.push({ x: B.x, y: B.y, dx: x1 - x0, dy: y1 - y0, r: B.r * 0.7, t: 0 });
   }
-  if (hit && time - rune.slT > 0.08) { rune.slT = time; slashSound(); }
+
 }
 // which seals carry a rune: all of them in Rün Ustası, some from wave 2 in the other modes
 function runeAssign(T, Lv) {
@@ -3654,15 +3659,15 @@ function buildUI() {
     const cur = S.morph ? morph.cur : -1;
     document.querySelectorAll('#shapeGrid button').forEach(b => { const i = +b.dataset.i; b.classList.toggle('on', S.shapes.includes(i)); b.classList.toggle('now', i === cur); });
     $('#shapeName').textContent = S.morph ? SHAPES[morph.cur].name : S.shapes.length > 1 ? 'Karışım' : SHAPES[S.shape].name;
-    const m = $('#bSmix'); m.classList.toggle('on', S.smix); m.textContent = S.smix ? 'Şekil karışımı açık' : 'Şekil karışımı kapalı';
-    const o = $('#bMorph'); o.classList.toggle('on', S.morph); o.textContent = S.morph ? 'Otomatik dönüşüm açık' : 'Otomatik dönüşüm kapalı';
+    const m = $('#bShuf'); m.classList.toggle('on', !!S.shuf); m.textContent = S.shuf ? 'Karıştır açık · 8 saniyede bir yeni şekiller' : 'Karıştır';
   };
   const markPal = () => {
     document.querySelectorAll('#palGrid button').forEach(b => b.classList.toggle('on', S.pals.includes(+b.dataset.i)));
     document.querySelectorAll('#typeGrid button').forEach(b => b.classList.toggle('on', S.types.includes(+b.dataset.i)));
-    const m = $('#bMix'); m.classList.toggle('on', !!S.mix); m.textContent = S.mix ? 'Karışım modu açık' : 'Karışım modu kapalı';
+    const m = $('#bPshuf'); m.classList.toggle('on', !!S.pshuf); m.textContent = S.pshuf ? 'Karıştır açık · 8 saniyede bir yeni renkler' : 'Karıştır';
   };
   const pick = (key, i) => {
+    if (S.pshuf) { S.pshuf = false; S.mix = false; S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); }
     if (key === 'pals' && PALETTES[i].need && badgesHave().length < PALETTES[i].need) { msg(PALETTES[i].name + ' ' + PALETTES[i].need + ' rozetle açılır. Şu an ' + badgesHave().length + ' rozetin var.', false, 3000); return; }
     let a = S[key];
     if (!S.mix) a = [i];
@@ -3673,19 +3678,17 @@ function buildUI() {
   };
   const shuffle = (n, k) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, k); };
   $('#typeGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick('types', +b.dataset.i); });
-  $('#bMix').onclick = () => { S.mix = !S.mix; applyPalette(); markPal(); save(); msg(S.mix ? 'Birden çok tür ve renk seçebilirsin.' : 'Tek tür ve tek renk.', false, 2000); };
-  $('#bRandom').onclick = () => { S.mix = true; S.types = shuffle(PTYPES.length, 2 + (Math.random() * 2 | 0)); S.pals = shuffle(PALETTES.length, 8).filter(i => !PALETTES[i].need || badgesHave().length >= PALETTES[i].need).slice(0, 2 + (Math.random() * 2 | 0)); S.palette = S.pals[0]; applyPalette(); markPal(); save(); whoosh(0.35, 0.7, 500, 2600); crackle(0.1, 0.5, 20, 1); };
+  shufPal = () => { S.mix = true; S.types = shuffle(PTYPES.length, 2); S.pals = shuffle(PALETTES.length, 8).filter(i => !PALETTES[i].need || badgesHave().length >= PALETTES[i].need).slice(0, 3); S.palette = S.pals[0]; applyPalette(); markPal(); };
+  shufShape = () => { S.smix = true; S.morph = false; S.shapes = shuffle(SHAPES.length, 2 + (Math.random() * 2 | 0)); S.shape = S.shapes[0]; morph.cur = S.shape; lastF.fill(-1); ctl.energy = Math.max(ctl.energy, 1); markShape(); };
+  $('#bPshuf').onclick = () => { S.pshuf = !S.pshuf; if (S.pshuf) { shufPal(); whoosh(0.25, 0.6, 500, 2200); } else { S.mix = false; S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); S.palette = S.pals[0]; applyPalette(); } markPal(); save(); shuf.t = 0; };
   $('#bGame').onclick = () => { closeSheets(); gameToggle(!game.on); };
   markShape(); markPal();
   $('#shapeGrid').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
-    if (!S.smix) setShape(i);
-    else { let a = S.shapes; if (a.includes(i)) { if (a.length > 1) a = a.filter(x => x !== i); } else a = a.concat(i).slice(-6); S.shapes = a; S.shape = a[0]; morph.cur = i; save(); lastF.fill(-1); ctl.energy = Math.max(ctl.energy, 0.9); whoosh(0.3, 0.6, 500, 2000); }
+    S.shuf = false; S.smix = false; S.morph = false; setShape(i);
     markShape();
   });
-  $('#bSmix').onclick = () => { S.smix = !S.smix; if (!S.smix) S.shapes = S.shapes.slice(0, 1); S.shape = S.shapes[0]; save(); markShape(); msg(S.smix ? 'Birden çok şekle dokun, hepsi iç içe döner.' : 'Tek şekil.', false, 2000); };
-  $('#bSrand').onclick = () => { S.smix = true; S.shapes = shuffle(SHAPES.length, 2 + (Math.random() * 2 | 0)); S.shape = S.shapes[0]; morph.cur = S.shape; save(); lastF.fill(-1); ctl.energy = Math.max(ctl.energy, 1); markShape(); whoosh(0.35, 0.7, 500, 2600); crackle(0.1, 0.5, 20, 1); };
-  $('#bMorph').onclick = () => { S.morph = !S.morph; morph.t = 0; morph.cur = S.shapes[0]; lastF.fill(-1); save(); markShape(); msg(S.morph ? (S.shapes.length > 1 ? 'Seçtiğin şekiller sırayla birbirine dönüşür.' : 'Bütün şekiller sırayla birbirine dönüşür.') : 'Otomatik dönüşüm kapandı.', false, 2200); };
+  $('#bShuf').onclick = () => { S.shuf = !S.shuf; if (S.shuf) { shufShape(); whoosh(0.25, 0.6, 500, 2200); } else { S.smix = false; setShape(S.shapes[0]); } markShape(); save(); shuf.t = 0; };
   $('#palGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick('pals', +b.dataset.i); });
   window.__markShape = markShape;
 

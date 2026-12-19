@@ -1,6 +1,6 @@
 // TAARRUZ service worker: the game opens offline after the first visit.
 // Own files: network first so updates arrive, the cache when offline. Libraries and the hand model: cache first, they never change for a pinned version.
-const V = 'taarruz-v24';
+const V = 'taarruz-v25';
 const SHELL = ['./', './index.html', './style.css', './app.js', './logo.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lib/three.module.min.js'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|storage\.googleapis\.com)\//;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
