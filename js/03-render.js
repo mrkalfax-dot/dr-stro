@@ -84,7 +84,7 @@ function render2D() {
 
 // ---------------------------------------------------------------- renderer (WebGL2 via three.js, Canvas2D fallback)
 let renderer = null, scene, camera, mesh, geo, mat, bg = null, ctx2d = null, THREE = null;
-let pr = 1, prMax = 2, qSize = 1, bgQ = isMobile ? 0 : 1;
+let pr = 1, prMax = 2, qSize = 1, bgQ = 1;
 
 const VERT = `
 attribute vec3 iPos; attribute vec3 iDir; attribute float iSeed;

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""TAARRUZ full audit: exercises every setting, every button, every mode and the keyboard,
+and checks that each one actually does something and leaves no error behind.
+Run from the repo root: python3 tools/audit.py"""
+import asyncio, os, subprocess, sys, time
+from playwright.async_api import async_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = 8811
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+fails, errs = [], []
+
+def check(name, ok, extra=''):
+    print(('ok   ' if ok else 'FAIL ') + name + (('  ' + str(extra)) if extra and not ok else ''))
+    if not ok: fails.append(name)
+
+async def main():
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            pg = await b.new_page(viewport={'width': 390, 'height': 844})
+            pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
+            pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
+            await pg.goto(f'http://localhost:{PORT}/index.html')
+            await pg.wait_for_timeout(3000)
+            await pg.click('#goTouch'); await pg.wait_for_timeout(600)
+            await pg.evaluate("perf.lastChange = performance.now() + 1e9")   # hold quality still
+
+            # ---- every slider: moves its setting, survives both ends, and is remembered
+            keys = await pg.evaluate("[...document.querySelectorAll('#shSet .set')].map(e => e.dataset.k)")
+            bad = []
+            for k in keys:
+                r = await pg.evaluate("""async (k) => {
+                    const lb = document.querySelector(`#shSet .set[data-k="${k}"]`), inp = lb.querySelector('input');
+                    const out = [];
+                    for (const v of [inp.min, inp.max, inp.defaultValue || inp.min]) {
+                        inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true }));
+                        await new Promise(r => setTimeout(r, 90));
+                        out.push(+S[k]);
+                    }
+                    const lab = lb.querySelector('b').textContent;
+                    return { out, lab, saved: JSON.parse(localStorage.getItem('kf-settings') || '{}')[k] };
+                }""", k)
+                if r['out'][0] == r['out'][1] or not r['lab'] or r['saved'] is None: bad.append((k, r))
+            check(f'all {len(keys)} sliders change their setting, show a value and are saved', not bad, bad)
+
+            # ---- the panel openers really open their own panel, from a clean start
+            opens = {'bPal': '#shPal', 'bBook': '#shBook', 'bSet': '#shSet', 'bGame': '#gameStart'}
+            wrong = []
+            for bid, sel in opens.items():
+                await pg.evaluate("closeSheets(); if (game.on) gameToggle(false);"); await pg.wait_for_timeout(250)
+                await pg.evaluate(f"document.querySelector('#{bid}').click()"); await pg.wait_for_timeout(450)
+                if not await pg.evaluate(f"document.querySelector('{sel}').classList.contains('show')"): wrong.append(bid)
+            await pg.evaluate("closeSheets(); if (game.on) gameToggle(false);")
+            check('every panel button opens its panel', not wrong, wrong)
+            await pg.evaluate("document.querySelector('#bTut').click()"); await pg.wait_for_timeout(500)
+            check('the tutorial button starts the tutorial', await pg.evaluate("tut.on === true"))
+            await pg.evaluate("tutEnd(true); closeSheets();"); await pg.wait_for_timeout(300)
+
+            # ---- every other button: clicking it changes something and breaks nothing
+            await pg.evaluate("document.querySelectorAll('.sheet').forEach(s => s.classList.add('show'))")
+            btns = await pg.evaluate("[...document.querySelectorAll('.sheet button[id], .bar button[id]')].map(b => b.id)")
+            skip = set(list(opens) + ['bReset', 'bCalib', 'bTut', 'bFs', 'bDiag', 'gmClose', 'gmHow', 'bTeachClr', 'bCam'])  # bCam needs a camera: tools/hand-test.py covers it
+            dead = []
+            for bid in btns:
+                if bid in skip: continue
+                before = await pg.evaluate("JSON.stringify([S, document.body.className, game.on])")
+                n0 = len(errs)
+                await pg.evaluate(f"document.querySelector('#{bid}').click()")
+                await pg.wait_for_timeout(180)
+                after = await pg.evaluate("JSON.stringify([S, document.body.className, game.on])")
+                if before == after and len(errs) == n0: dead.append(bid)
+                if await pg.evaluate('game.on'): await pg.evaluate('gameToggle(false)')
+                await pg.evaluate("document.querySelectorAll('.sheet').forEach(s => s.classList.add('show'))")
+            check(f'all {len(btns)} other buttons do something', not dead, dead)
+            await pg.evaluate("closeSheets()")
+
+            # ---- reset really restores the defaults
+            await pg.evaluate("S.density = 2000; S.glow = 0.5; S.hand = 'left'; S.magic = 0; save(); document.querySelector('#bReset').click()")
+            await pg.wait_for_timeout(400)
+            r = await pg.evaluate("[S.density === DEF.density, S.glow === DEF.glow, S.hand === 'both', S.magic === DEF.magic]")
+            check('reset restores every default', all(r), r)
+
+            # ---- settings survive a reload
+            await pg.evaluate("S.glow = 1.75; S.flow = 0.2; save()")
+            await pg.reload(); await pg.wait_for_timeout(2500)
+            r = await pg.evaluate("[S.glow, S.flow]")
+            check('settings survive a reload', abs(r[0] - 1.75) < 1e-6 and abs(r[1] - 0.2) < 1e-6, r)
+
+            # ---- keyboard controls all reach the game
+            await pg.click('#goTouch'); await pg.wait_for_timeout(400)
+            seen = set()
+            for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'q', 'e', 'x', 'h', 'j', 'u', 'g', ' ']:
+                await pg.keyboard.press(k); await pg.wait_for_timeout(200)
+                seen.add(await pg.evaluate("ctl.mode + ':' + modeKey"))
+            check('keyboard reaches several different spells', len(seen) >= 6, sorted(seen))
+
+            # ---- the picture never goes blank and never fills the screen with white
+            await pg.evaluate("document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show'))")
+            await pg.wait_for_timeout(1500)
+            shot = await pg.screenshot()
+            check('something is actually drawn', len(shot) > 20000, len(shot))
+            r = await pg.evaluate("[diagVis, nanFixes, count, Number.isFinite(ctl.cx)]")
+            check('swords stay on screen and finite', r[0] > 10 and r[1] == 0 and r[3], r)
+
+            check('no errors anywhere in the audit', not errs)
+            for e in errs[:12]: print('    ', e)
+            await b.close()
+    finally:
+        srv.terminate()
+    print('\n' + ('ALL GOOD' if not fails else f'{len(fails)} FAILED'))
+    sys.exit(1 if fails else 0)
+
+asyncio.run(main())

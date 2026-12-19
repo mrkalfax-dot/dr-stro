@@ -143,7 +143,7 @@ function buildUI() {
 
   // settings: each slider says what it does, shows its value, and the sheet fades away while you drag so you see the effect live
   const pct = v => Math.round(v * 100) + '%', offPct = v => v > 0 ? Math.round(v * 100) + '%' : 'Kapalı';
-  const FMT = { bloom: offPct, density: v => Math.round(v).toLocaleString('tr-TR'), size: pct, glow: pct, speed: pct, magic: offPct, sparks: offPct, space: offPct, vol: offPct, music: offPct, gmus: offPct, sens: pct, flow: pct, mirror: offPct };
+  const FMT = { bloom: offPct, density: v => Math.round(v).toLocaleString('tr-TR'), size: pct, glow: pct, speed: pct, magic: offPct, sparks: offPct, space: offPct, vol: offPct, music: offPct, gmus: offPct, sens: pct, flow: pct };
   const sets = [...document.querySelectorAll('#shSet .set')];
   window.syncSets = () => syncSliders();
   const syncSliders = () => sets.forEach(lb => { const k = lb.dataset.k, inp = lb.querySelector('input'), v = k === 'density' && !renderer ? Math.min(S.density, 3000) : +S[k]; inp.value = v; lb.querySelector('b').textContent = FMT[k](v); });
