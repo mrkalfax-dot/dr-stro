@@ -5,3 +5,9 @@ El hareketleriyle oynanan büyü oyunu. Kamera elini algılar; açık el kalkan,
 Oyna: https://mrkalfax-dot.github.io/dr-stro/
 
 Kamera görüntüsü cihazdan çıkmaz ve ekranda gösterilmez.
+
+## Geliştirme
+
+- Kod `js/` klasöründe, sırayla yüklenen 11 parçada (çekirdek, el takibi, çizim, ses, büyü katmanı, oyun, rünler, hareketler, arayüz, ekler, açılış).
+- `python3 tools/smoke.py` oyunu başsız Chrome'da açar; bütün menüleri, oyun modlarını, büyüleri, rünleri ve sesleri dener, 3D çizimin çalıştığını ve hiç hata çıkmadığını kontrol eder. Her yüklemeden önce çalıştırılır.
+- Ayar → Tanı raporunu kopyala: telefondaki kare hızı, el takibi süresi, ses durumu ve hataları tek mesajda verir.

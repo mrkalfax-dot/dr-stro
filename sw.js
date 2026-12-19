@@ -1,7 +1,7 @@
 // TAARRUZ service worker: the game opens offline after the first visit.
 // Own files: network first so updates arrive, the cache when offline. Libraries and the hand model: cache first, they never change for a pinned version.
-const V = 'taarruz-v25';
-const SHELL = ['./', './index.html', './style.css', './app.js', './logo.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lib/three.module.min.js'];
+const V = 'taarruz-v26';
+const SHELL = ['./', './index.html', './style.css', './js/01-core.js', './js/02-hands.js', './js/03-render.js', './js/04-sound.js', './js/05-magic.js', './js/06-game.js', './js/07-runes.js', './js/08-loop-moves-input.js', './js/09-ui.js', './js/10-extras.js', './js/11-boot.js', './logo.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lib/three.module.min.js'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|storage\.googleapis\.com)\//;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'taarruz-libs').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
