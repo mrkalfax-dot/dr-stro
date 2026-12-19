@@ -468,7 +468,7 @@ function render() {
     aD.clearUpdateRanges(); aD.addUpdateRange(0, count * 3); aD.needsUpdate = true;
     mat.uniforms.uLen.value = 0.2 * S.size * worldScale * qSize;
     mat.uniforms.uPx.value = (2 * Math.tan(FOV / 2 * Math.PI / 180)) / (H * pr);
-    mat.uniforms.uGain.value = 0.9 * Math.pow(S.glow, 1.35) * Math.max(0.45, Math.min(1.3, 6000 / count));
+    mat.uniforms.uGain.value = 0.6 * Math.pow(S.glow, 1.35) * Math.max(0.72, Math.min(1.12, Math.pow(3500 / count, 0.4)));
     const u = bg.mat.uniforms;
     par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
     u.uTime.value = time; u.uRes.value.set(W * pr, H * pr); u.uSpace.value = S.space; u.uPar.value.set(par.x, par.y); mat.uniforms.uTime.value = time;
@@ -479,7 +479,7 @@ function render() {
 }
 
 // ---------------------------------------------------------------- adaptive performance
-const perf = { frames: 0, t0: 0, fps: 60, refresh: 60, samples: [], good: 0, lastChange: 0, ft: new Float32Array(120), fi: 0, p90: 16 };
+const perf = { frames: 0, t0: 0, fps: 60, refresh: 60, samples: [], good: 0, bad: 0, lastChange: 0, lastResize: 0, changes: 0, t1: 0, locked: false, ft: new Float32Array(120), fi: 0, p90: 16 };
 let diagVis = -1, nanFixes = 0;
 function healthCheck() {
   // make sure the swords are finite and on screen; recover if the simulation ever blew up
@@ -512,28 +512,33 @@ function perfTick(now, rawDt, detMs) {
   healthCheck();
   if (document.hidden || idleSkip) return;
   const target = perf.refresh, budget = 1000 / target;
-  // the slow frames decide (p90), not the average: stutter and heat show up there first.
-  // the two thresholds leave a clear gap, so the quality settles instead of flapping up and down.
-  if ((perf.p90 > budget * 1.6 || perf.fps < target * 0.82) && now - perf.lastChange > 700) {
-    perf.good = 0; perf.lastChange = now;
-    // the heaviest thing first: glow, then drawing resolution, then how many swords
-    if (bloomOn()) { bloomAuto = false; bloomOffs++; }
-    else if (fxQual > 0.55) { fxQual = Math.max(0.55, fxQual - 0.2); fxResize(); }
-    else if (bgQ > 0) bgQ = 0;
-    else if (renderer && pr > 0.75) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
+  // The first seconds are the only time the things you can SEE change may be settled: switching the
+  // glow or the sky detail mid-play reads as a fault, not as help. After that only the gentle levers move.
+  if (!perf.t1) perf.t1 = now;
+  if (!perf.locked && now - perf.t1 > 6000) perf.locked = true;
+  // Every change reallocates buffers, which is a freeze of its own, so the longer this goes on the more
+  // reluctant it gets, a slow frame has to repeat before it counts, and resizes are spaced well apart.
+  const calm = 1 + Math.min(3, perf.changes * 0.25);
+  const canResize = now - perf.lastResize > 6000;
+  perf.bad = (perf.p90 > budget * 1.6 || perf.fps < target * 0.82) ? perf.bad + 1 : 0;
+  if (perf.bad >= 2 && now - perf.lastChange > 1500 * calm) {
+    perf.good = 0; perf.bad = 0; perf.lastChange = now; perf.changes++;
+    if (bloomOn() && !perf.locked) { bloomAuto = false; bloomOffs = 3; }
+    else if (bgQ > 0 && !perf.locked) bgQ = 0;
+    else if (fxQual > 0.55 && canResize) { fxQual = Math.max(0.55, fxQual - 0.2); fxResize(); perf.lastResize = now; }
+    else if (renderer && pr > 0.75 && canResize) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); perf.lastResize = now; }
     else if (qSize > 0.7) qSize = Math.max(0.7, qSize - 0.15);
-    else count = Math.max(700, Math.floor(count * 0.75));
+    else count = Math.max(700, Math.floor(count * 0.8));
   } else if (perf.fps > target * 0.95 && perf.p90 < budget * 1.25) {
-    if (++perf.good >= 3 && now - perf.lastChange > 3000) {
-      perf.good = 0; perf.lastChange = now;
+    if (++perf.good >= 3 && now - perf.lastChange > 3000 * calm) {
+      perf.good = 0; perf.lastChange = now; perf.changes++;
       const cap = renderer ? S.density : Math.min(S.density, 3000);
-      if (count >= cap && pr >= prMax && qSize >= 1 && fxQual >= 1 && bgQ && bloomOffs >= 3) bloomOffs = 2;
       if (count < cap) count = Math.min(cap, Math.floor(count * 1.15 + 150));
       else if (qSize < 1) qSize = Math.min(1, qSize + 0.15);
-      else if (!bgQ) bgQ = 1;
-      else if (fxQual < 1) { fxQual = Math.min(1, fxQual + 0.15); fxResize(); }
-      else if (renderer && pr < prMax) { pr = Math.min(prMax, pr + 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
-      else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
+      else if (fxQual < 1 && canResize) { fxQual = Math.min(1, fxQual + 0.15); fxResize(); perf.lastResize = now; }
+      else if (renderer && pr < prMax && canResize) { pr = Math.min(prMax, pr + 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); perf.lastResize = now; }
+      else if (!bgQ && !perf.locked) bgQ = 1;
+      else if (!bloomAuto && bloomOffs < 3 && !perf.locked) bloomAuto = true;
     }
   } else perf.good = 0;
   const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${qSize < 1 ? ' · boy ×' + qSize.toFixed(2) : ''}${bgQ ? '' : ' · sade gökyüzü'} · büyü ×${fxQual.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · ${VERSION}`;

@@ -68,6 +68,15 @@ async def main():
                     await pg.keyboard.press(k); await pg.wait_for_timeout(250)
                 await pg.keyboard.press('Escape'); await pg.wait_for_timeout(150); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(150)
                 await pg.keyboard.press('0'); await pg.wait_for_timeout(200)
+            # nothing you can SEE may keep switching while you play: the glow and the sky are
+            # settled in the first seconds and then left alone, or it reads as a fault
+            await pg.evaluate("window.__log = []; setInterval(() => window.__log.push([performance.now(), bloomOn() ? 1 : 0, bgQ]), 250);")
+            await pg.wait_for_timeout(14000)
+            log = await pg.evaluate("window.__log")
+            t0 = log[0][0] if log else 0
+            flips = sum(1 for a, b in zip(log, log[1:]) if a[1:] != b[1:] and b[0] - t0 > 9000)
+            check('glow and sky stop changing once settled', flips == 0, flips)
+
             # sounds render without errors
             snd = await pg.evaluate("window.__sndTest ? window.__sndTest() : 'no test hook'")
             check('every sound plays', snd == 'ok')
