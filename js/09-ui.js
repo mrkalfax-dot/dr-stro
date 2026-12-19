@@ -2,11 +2,13 @@
 'use strict';
 // ---------------------------------------------------------------- UI wiring
 let keepShape = null, keepPal = null, gmReopen = false;
+function markSheetOpen() { document.body.classList.toggle('sheetOpen', !!document.querySelector('.sheet.show')); }
 function closeSheets() {
-  if (gmReopen) { gmReopen = false; if (game.phase === 'menu') $('#gameStart').classList.add('show'); } document.querySelectorAll('.sheet.show').forEach(s => s.classList.remove('show')); $('#scrim').classList.remove('show'); document.body.classList.remove('tuning'); sheetOpen = false; }
+  if (gmReopen) { gmReopen = false; if (game.phase === 'menu') $('#gameStart').classList.add('show'); } document.querySelectorAll('.sheet.show').forEach(s => s.classList.remove('show')); $('#scrim').classList.remove('show'); setTimeout(markSheetOpen, 0); document.body.classList.remove('tuning'); sheetOpen = false; }
 function toggleSheet(id) {
   const s = $(id), open = s.classList.contains('show'); closeSheets();
   if (!open) { s.classList.add('show'); $('#scrim').classList.add('show'); sheetOpen = true; }
+  markSheetOpen();
 }
 // ---------------------------------------------------------------- first run tutorial and hand calibration
 // three short steps with pictures only: show the hand, close and open it, draw the V rune. Skippable, replayable from Ayar

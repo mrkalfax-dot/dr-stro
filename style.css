@@ -181,3 +181,16 @@ body.tuning .menuBtn,body.tuning .bar{opacity:0;pointer-events:none}
 #shSet .set.active{background:rgba(255,255,255,.05)}
 #shSet .row{margin:6px 0}
 #shSet .row button{padding:7px 10px;font-size:12px}
+/* v37: the title and the tabs ride together in one block that stays put while the list scrolls */
+.sheet{padding-top:0}
+.sheet .stick{position:sticky;top:0;z-index:3;background:#0b0e1c;padding:12px 0 2px;margin:0 0 8px;box-shadow:0 8px 10px -8px #0b0e1c}
+.sheet .stick header{margin-bottom:6px}
+.sheet .stick .tabs{margin:0}
+/* the buttons line up in a tidy grid instead of stretching unevenly */
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.row .ghost{width:100%;padding:10px 8px;font-size:12.5px;line-height:1.25;min-height:40px;display:flex;align-items:center;justify-content:center;text-align:center}
+.row .wide,.row > :only-child{grid-column:1/-1}
+.goBox .row{display:flex}
+/* the performance readout must not be read through an open panel */
+body.sheetOpen .hud{opacity:.25}
+.sheet label.set{z-index:0}

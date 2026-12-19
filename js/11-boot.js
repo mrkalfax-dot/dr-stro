@@ -13,6 +13,13 @@ window.addEventListener('error', e => showErr(e.message));
 window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason.message) || e.reason));
 (async function boot() {
   bookInit();
+  // the title and the tab bar go into one block, so nothing can scroll through the gap between them
+  document.querySelectorAll('.sheet').forEach(sh => {
+    const h = sh.querySelector(':scope > header'); if (!h || sh.querySelector(':scope > .stick')) return;
+    const box = document.createElement('div'); box.className = 'stick';
+    sh.insertBefore(box, h); box.appendChild(h);
+    const tabs = sh.querySelector(':scope > .tabs'); if (tabs) box.appendChild(tabs);
+  });
   diagInit();
   buildUI();
   // a new version takes over by itself: the worker is checked on every launch and return, and the page reloads once when it changes

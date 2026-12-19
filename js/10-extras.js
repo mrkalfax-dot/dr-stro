@@ -87,7 +87,7 @@ function pracDone() {
   [587.33, 739.99, 880].forEach((f, i) => bell(f, 0.08, 1.1, i * 0.08)); fxBurst(ctl.cx, ctl.cy, 0.5);
 }
 function openBook(tab) {
-  bookRender(); closeSheets(); $('#shBook').classList.add('show'); $('#scrim').classList.add('show'); sheetOpen = true;
+  bookRender(); closeSheets(); $('#shBook').classList.add('show'); $('#scrim').classList.add('show'); sheetOpen = true; markSheetOpen();
   if (tab) { const b = $('#shBook .tabs [data-t=' + tab + ']'); if (b) b.click(); }
 }
 function bookRender() {
