@@ -1,4 +1,4 @@
-// Dr. Stro — el hareketleriyle yönetilen 3D uçan kılıç parçacık motoru
+// TAARRUZ — el hareketleriyle yönetilen 3D uçan kılıç parçacık motoru
 'use strict';
 
 const $ = s => document.querySelector(s);
@@ -1410,7 +1410,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · v22`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · v23`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3962,7 +3962,7 @@ function hudTick() {
 
 // daily: the same seed for everyone today, one official try, a streak, a share card
 function dailyStart() {
-  game.daily = true; GR = seedRng('drstro-' + dayKey()); game.trace = []; game.traceS = -1;
+  game.daily = true; GR = seedRng('taarruz-' + dayKey()); game.trace = []; game.traceS = -1;
   const D = lsGet('kf-daily', {}); game.ghost = D.ghostDay === dayKey() ? D.ghost : null;
   game.dailyOfficial = D.offDay !== dayKey();
 }
@@ -3975,7 +3975,7 @@ function dailyOver() {
   } else note = 'Antrenman denemesi · bugünün resmi skoru ' + (D.offScore || 0).toLocaleString('tr-TR');
   if (D.ghostDay !== today || game.score > (D.ghostScore || 0)) { D.ghostDay = today; D.ghost = game.trace; D.ghostScore = game.score; }
   lsSet('kf-daily', D);
-  const txt = `Dr. Stro Günlük #${dayNo()} – ${(D.offDay === today ? D.offScore : game.score).toLocaleString('tr-TR')} puan – 🔥 ${D.streak || 1} gün seri`;
+  const txt = `TAARRUZ Günlük #${dayNo()} – ${(D.offDay === today ? D.offScore : game.score).toLocaleString('tr-TR')} puan – 🔥 ${D.streak || 1} gün seri`;
   $('#goRank').textContent = 'Günlük #' + dayNo() + ' · ' + note;
   let b = $('#goShare'); if (!b) { b = document.createElement('button'); b.id = 'goShare'; b.className = 'ghost'; $('#goAgain').parentNode.appendChild(b); }
   b.textContent = 'Paylaş'; b.style.display = '';

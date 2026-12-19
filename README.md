@@ -1,4 +1,4 @@
-# Dr. Stro
+# TAARRUZ
 
 El hareketleriyle oynanan büyü oyunu. Kamera elini algılar; açık el kalkan, iki el mandala, işaret parmağıyla havaya rün çizilir. Kamerasız da dokunarak oynanır.
 
