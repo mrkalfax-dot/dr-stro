@@ -394,7 +394,7 @@ function fxDraw(dt, now) {
   // faint seals drifting in deep space
   if (m > 0.01 && S.space > 0.01) {
     c.beginPath();
-    const na = Math.min(AMB.length, Math.round((2 + 5 * m) * fxQual));
+    const na = Math.min(AMB.length, Math.round((2 + 5 * m) * (fxQual < 0.9 ? 0.4 : 1)));
     for (let i = 0; i < na; i++) {
       const A = AMB[i]; A.x += A.vx * dt; A.y += A.vy * dt; A.t += dt;
       if (A.x > 1.4) A.x = -1.4; if (A.x < -1.4) A.x = 1.4; if (A.y > 1.4) A.y = -1.4; if (A.y < -1.4) A.y = 1.4;
@@ -571,8 +571,10 @@ function fxDraw(dt, now) {
     c.globalCompositeOperation = 'source-over';
     for (let i = game.pops.length - 1; i >= 0; i--) {
       const p = game.pops[i], pl = p.life || 1.3; p.t += dt; if (p.t > pl) { game.pops.splice(i, 1); continue; }
-      const px = Math.max(90 * fxPr, Math.min(w - 90 * fxPr, toSX(p.x))), py = toSY(p.y) - p.t * (p.life ? 14 : 46) * fxPr;
-      c.globalAlpha = Math.min(1, (pl - p.t) * 2, p.t * 8 + 0.3); c.font = `800 ${Math.round((p.big ? 22 : 17) * fxPr)}px ${font}`;
+      c.font = `800 ${Math.round((p.big ? 22 : 17) * fxPr)}px ${font}`;
+      const half = Math.min(w / 2 - 4, c.measureText(p.txt).width / 2 + 10 * fxPr);
+      const px = Math.max(half, Math.min(w - half, toSX(p.x))), py = toSY(p.y) - p.t * (p.life ? 14 : 46) * fxPr;
+      c.globalAlpha = Math.min(1, (pl - p.t) * 2, p.t * 8 + 0.3);
       c.lineWidth = 4 * fxPr; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.strokeText(p.txt, px, py);
       c.fillStyle = p.col; c.fillText(p.txt, px, py);
     }

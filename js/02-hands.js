@@ -42,7 +42,7 @@ function pickHands(res, L) {
   let bi = 0, bs = -1; L.forEach((lm, i) => { const s = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y); if (s > bs) { bs = s; bi = i; } });
   return [L[bi]];
 }
-const PRED = 0.03; // seconds of look-ahead for the pointer, about one camera frame
+let PRED = 0.03; // seconds of look-ahead, kept in step with how often the hand is actually read
 function processLandmarks(res, now) {
   let L = res.landmarks || [];
   if (L.length && S.hand !== 'both') {
@@ -272,6 +272,7 @@ function detect(now) {
   const share = HT.ms > 28 ? 3.6 : 2.2;   // a slow engine gets about a quarter of the time, not half
   const gap = seeking ? Math.max(100, HT.ms * 3.6) : Math.max(isMobile ? 28 : 16, HT.ms * share);
   if (now - lastDetect < Math.min(220, gap)) return;
+  PRED = Math.min(0.1, Math.max(0.03, (now - lastDetect) * 0.0005));
   lastVideoTime = video.currentTime; lastDetect = now;
   if (HT.lost) { HT.lost = false; rebuildHands('', 'El algılama yeniden başlatıldı.'); return; }
   try {

@@ -77,6 +77,22 @@ async def main():
             check(f'all {len(btns)} other buttons do something', not dead, dead)
             await pg.evaluate("closeSheets()")
 
+            # ---- every tab in every panel really shows its own content
+            await pg.evaluate("closeSheets()")
+            bad = []
+            for sheet, opener in (('#shSet', '#bSet'), ('#shPal', '#bPal'), ('#shBook', '#bBook')):
+                await pg.evaluate("closeSheets()"); await pg.evaluate(f"document.querySelector('{opener}').click()"); await pg.wait_for_timeout(350)
+                tabs = await pg.evaluate(f"[...document.querySelectorAll('{sheet} .tabs button')].map(b => b.dataset.t)")
+                for t in tabs:
+                    await pg.evaluate(f"document.querySelector('{sheet} .tabs [data-t={t}]').click()"); await pg.wait_for_timeout(200)
+                    r = await pg.evaluate(f"""(() => {{ const el = document.getElementById('{t}');
+                        const on = el && el.classList.contains('on') && el.getBoundingClientRect().height > 10;
+                        const others = [...document.querySelectorAll('{sheet} > .tab')].filter(x => x !== el && x.getBoundingClientRect().height > 10).length;
+                        return [!!on, others]; }})()""")
+                    if not r[0] or r[1]: bad.append((sheet, t, r))
+            await pg.evaluate("closeSheets()")
+            check('every tab shows its own content and hides the rest', not bad, bad)
+
             # ---- reset really restores the defaults
             await pg.evaluate("S.density = 2000; S.glow = 0.5; S.hand = 'left'; S.magic = 0; save(); document.querySelector('#bReset').click()")
             await pg.wait_for_timeout(400)

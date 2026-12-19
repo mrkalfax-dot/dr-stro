@@ -197,7 +197,7 @@ function buildUI() {
   $('#bPal').onclick = () => toggleSheet('#shPal');
   $('#bSet').onclick = () => toggleSheet('#shSet');
   // tabs inside a sheet
-  document.addEventListener('click', e => { const b = e.target.closest('.tabs button'); if (!b) return; const bar = b.parentNode, sh = bar.parentNode;
+  document.addEventListener('click', e => { const b = e.target.closest('.tabs button'); if (!b) return; const bar = b.parentNode, sh = b.closest('.sheet') || bar.parentNode;
     bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;

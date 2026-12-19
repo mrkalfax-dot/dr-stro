@@ -3,13 +3,13 @@
 // ---------------------------------------------------------------- magic overlay: original mystic seals, portals, spell bursts and the target game
 const fxc = document.createElement('canvas'); fxc.id = 'fx';
 const stageEl = $('#stage');
-let fx = null, fxPr = 1, fxShaking = false, fxQual = isMobile ? 0.75 : 0.85;
+let fx = null, fxPr = 1, fxShaking = false, fxQual = isMobile ? 0.85 : 0.9;
 const FX = { shake: 0, flash: 0, slow: 0, stop: 0, red: 0, preview: 0, sparks: [] };
 function fxInit() { stageEl.appendChild(fxc); fx = fxc.getContext('2d'); fxResize(); ambInit(); }
 function fxResize() {
   if (!fx) return;
   const top = Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2);
-  fxPr = Math.max(0.6, Math.min(top, top * fxQual));
+  fxPr = Math.max(0.9, Math.min(top, top * fxQual));
   fxc.width = Math.round(W * fxPr); fxc.height = Math.round(H * fxPr);
 }
 function rng(s) { s = (s >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }

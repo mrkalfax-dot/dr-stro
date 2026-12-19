@@ -525,7 +525,7 @@ function perfTick(now, rawDt, detMs) {
     perf.good = 0; perf.bad = 0; perf.lastChange = now; perf.changes++;
     if (bloomOn() && !perf.locked) { bloomAuto = false; bloomOffs = 3; }
     else if (bgQ > 0 && !perf.locked) bgQ = 0;
-    else if (fxQual > 0.55 && canResize) { fxQual = Math.max(0.55, fxQual - 0.2); fxResize(); perf.lastResize = now; }
+    else if (fxQual > 0.7 && canResize) { fxQual = Math.max(0.7, fxQual - 0.15); fxResize(); perf.lastResize = now; }
     else if (renderer && pr > 0.75 && canResize) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); perf.lastResize = now; }
     else if (qSize > 0.7) qSize = Math.max(0.7, qSize - 0.15);
     else count = Math.max(700, Math.floor(count * 0.8));
