@@ -184,7 +184,8 @@ function buildUI() {
   if ($('#bDebug')) $('#bDebug').onclick = () => { S.debug = !S.debug; save(); markToggles(); hudTick(); };
   $('#bMcol').onclick = () => { S.mcol = S.mcol ? 0 : 1; save(); markToggles(); FX.preview = performance.now() + 1600; };
   $('#bShake').onclick = () => { S.shake = !S.shake; save(); markToggles(); if (S.shake) fxBurst(ctl.cx, ctl.cy, 0.4); };
-  if ($('#bHand')) $('#bHand').onclick = () => { const o = ['both', 'one', 'right', 'left']; S.hand = o[(o.indexOf(S.hand) + 1) % o.length]; save(); markToggles();
+  if ($('#bHand')) $('#bHand').onclick = () => { const o = ['both', 'one', 'right', 'left']; const was = S.hand === 'one' ? 1 : 2; S.hand = o[(o.indexOf(S.hand) + 1) % o.length]; save(); markToggles();
+    if (camOn && landmarker && (S.hand === 'one' ? 1 : 2) !== was) rebuildHands('', S.hand === 'one' ? 'Tek el aranıyor: daha akıcı.' : 'İki el aranıyor.');
     msg(S.hand === 'both' ? 'İki el de takip edilir.' : S.hand === 'one' ? 'Yalnızca kameraya en yakın el takip edilir.' : 'Yalnızca ' + (S.hand === 'right' ? 'sağ' : 'sol') + ' elin takip edilir.', false, 2400); };
   if ($('#bCvd')) $('#bCvd').onclick = () => { S.cvd = !S.cvd; applyCvd(); save(); markToggles(); msg(S.cvd ? 'Büyü renkleri renk körlüğünde de ayırt edilebilen renklere geçti. Görünüm bölümünde Renk dostu paleti de var.' : 'Büyü renkleri eski haline döndü.', false, 3200); };
   if ($('#bCalib')) $('#bCalib').onclick = () => calibStart();

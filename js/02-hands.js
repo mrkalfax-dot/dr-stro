@@ -245,7 +245,7 @@ async function initHands(force) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     cv.addEventListener('webglcontextlost', ev => { ev.preventDefault(); HT.lost = true; });
     const t0 = performance.now();
-    const lm = await mod.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, canvas: cv, runningMode: 'VIDEO', numHands: 2,
+    const lm = await mod.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, canvas: cv, runningMode: 'VIDEO', numHands: HT.want = (S.hand === 'one' ? 1 : 2),
       minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
     HT.del = d; HT.initMs = performance.now() - t0; return lm;
   };
@@ -269,8 +269,9 @@ function detect(now) {
   if (video.currentTime === lastVideoTime) return;
   // never let tracking eat the frame: a slow engine is asked less often, the filters' look-ahead covers the gap
   const seeking = !nHands && now - (HT.sawT || 0) > 1500;
-  const gap = seeking ? Math.max(100, HT.ms * 3) : Math.max(isMobile ? 28 : 16, HT.ms * 2.2);
-  if (now - lastDetect < Math.min(200, gap)) return;
+  const share = HT.ms > 28 ? 3.6 : 2.2;   // a slow engine gets about a quarter of the time, not half
+  const gap = seeking ? Math.max(100, HT.ms * 3.6) : Math.max(isMobile ? 28 : 16, HT.ms * share);
+  if (now - lastDetect < Math.min(220, gap)) return;
   lastVideoTime = video.currentTime; lastDetect = now;
   if (HT.lost) { HT.lost = false; rebuildHands('', 'El algılama yeniden başlatıldı.'); return; }
   try {
@@ -285,11 +286,35 @@ function detect(now) {
       if (M[other] && M[other] < HT.ms * 0.8) { rebuildHands(other, 'El takibi daha hızlı motora geçti.'); return; }
     }
     processLandmarks(res, now);
+    if (HT.ms > 34) slowTracking(now); else HT.slowN = 0;
     if (nHands) { HT.sawT = now;
       if (S.magic < 0.02 && !S.ghost && now - (HT.blindT || 0) > 60000) { HT.blindT = now; msg('Elini görüyorum ama Büyü halkaları kapalı, o yüzden ekranda bir şey belirmiyor. Ayar > Büyü bölümünden aç.', false, 7000); } } else if (HT.sawT === undefined) HT.sawT = now;
     else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
       msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }
+}
+// Tracking that keeps getting slower is usually the phone warming up: the graphics engine degrades
+// while the processor one stays flat. Three things are tried in turn, cheapest first, before the player
+// is ever asked to give something up.
+function slowTracking(now) {
+  if (++HT.slowN < 90 || now - (HT.fixT || 0) < 20000) return;
+  HT.slowN = 0; HT.fixT = now;
+  // 1. a smaller camera picture costs nothing visible
+  if (!HT.small && stream) {
+    HT.small = true;
+    const t = stream.getVideoTracks()[0];
+    if (t && t.applyConstraints) { t.applyConstraints({ width: { ideal: 256 }, height: { ideal: 192 } }).then(() => setTimeout(updateVideoScale, 300)).catch(() => {}); return; }
+  }
+  // 2. the engine that was fast when cool may now be the slow one
+  const M = lsGet('kf-delms', {}), other = HT.del === 'GPU' ? 'CPU' : 'GPU';
+  if ((HT.switches || 0) < 2 && M[other] && M[other] < HT.ms * 0.9 && !(other === 'GPU' && (M.gpuFail || 0) >= 2)) {
+    HT.switches = (HT.switches || 0) + 1;
+    rebuildHands(other, 'El takibi daha serin çalışan motora geçti.');
+    return;
+  }
+  // 3. only now ask: looking for one hand skips the costly search the model runs while a hand is missing
+  if (HT.want === 2 && now - (HT.tipT || 0) > 180000) { HT.tipT = now;
+    msg('El takibi bu telefonda ağır çalışıyor. Ayar > El ve ekran > "Eller" düğmesinden "tek"i seçersen oyun belirgin akıcılaşır.', false, 8000); }
 }
 function prepShow(on) {
   let el = $('#prep');
