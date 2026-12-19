@@ -19,7 +19,10 @@ let twoAng = null;
 function lmToWorld(lm, out) {
   const mirror = S.facing === 'user';
   let x = mirror ? 1 - lm.x : lm.x;
-  const sx = (x - 0.5) / vidScaleX + 0.5, sy = (lm.y - 0.5) / vidScaleY + 0.5;
+  // on a tall phone screen the camera picture is cropped hard at the sides; without a cap on that stretch
+  // the smallest hand tremor would throw the swords across the screen
+  const gx = Math.min(1 / vidScaleX, 1.8), gy = Math.min(1 / vidScaleY, 1.8);
+  const sx = (x - 0.5) * gx + 0.5, sy = (lm.y - 0.5) * gy + 0.5;
   rawS[0] = sx; rawS[1] = sy;
   const k = S.sens;
   out[0] = Math.max(-halfW * 1.15, Math.min(halfW * 1.15, (sx * 2 - 1) * halfW * k));
@@ -219,6 +222,8 @@ async function loadVision() {
 // the landmarker gets its own canvas (needed on some iPhones) and is rebuilt if that canvas loses its GPU context
 const HT = { del: '', initMs: 0, ms: 0, errs: 0, lost: false, slowN: 0, rebuilding: false };
 async function initHands(force) {
+  // tools/hand-test.py feeds synthetic landmarks through this, so gestures and tracking can be tested without the camera model
+  if (window.__testVision) { landmarker = window.__testVision(); HT.del = 'TEST'; HT.errs = 0; HT.lost = false; HT.n = 0; HT.ms = 0; return; }
   const { mod, wasm } = await loadVision();
   const fileset = await mod.FilesetResolver.forVisionTasks(wasm);
   let want = force || (new URLSearchParams(location.search).get('delegate') || '').toUpperCase();
@@ -251,7 +256,7 @@ function detect(now) {
   if (!camOn || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVideoTime) return;
   // never let tracking eat the frame: a slow engine is asked less often, the filters' look-ahead covers the gap
-  if (now - lastDetect < Math.min(80, Math.max(isMobile ? 30 : 16, HT.ms * 1.6))) return;
+  if (now - lastDetect < Math.min(150, Math.max(isMobile ? 30 : 16, HT.ms * 2))) return;
   lastVideoTime = video.currentTime; lastDetect = now;
   if (HT.lost) { HT.lost = false; rebuildHands('', 'El algılama yeniden başlatıldı.'); return; }
   try {
@@ -266,6 +271,11 @@ function detect(now) {
       if (M[other] && M[other] < HT.ms * 0.8) { rebuildHands(other, 'El takibi daha hızlı motora geçti.'); return; }
     }
     processLandmarks(res, now);
+    if (nHands) HT.sawT = now; else if (HT.sawT === undefined) HT.sawT = now;
+    else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
+      let how = '';
+      if (!S.mirror) { S.mirror = 0.25; save(); if (window.syncSets) window.syncSets(); how = ' Ne gördüğünü görebilmen için kamera görüntüsünü silik olarak açtım; Ayar\'dan kapatabilirsin.'; }
+      msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun.' + how, false, 8000); }
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }
 }
 function prepShow(on) {

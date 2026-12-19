@@ -21,7 +21,7 @@ body.idle .bar{opacity:.18}
 .msg.err{background:rgba(90,20,30,.9)}
 
 .intro{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:radial-gradient(ellipse at center,rgba(4,5,12,.86),rgba(4,5,12,.95));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .5s}
-.intro.hide{opacity:0;pointer-events:none}
+.intro.hide{opacity:0;pointer-events:none;-webkit-backdrop-filter:none;backdrop-filter:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 .introBox{width:min(88vw,380px);text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;padding:0 0 env(safe-area-inset-bottom)}
 .intro h1{font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.5px;background:linear-gradient(180deg,#fff6e0,#ffc46a 55%,#ff7a1a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 40px rgba(255,150,60,.25)}
 .intro p{color:#c4cfc6;font-size:16px;margin-bottom:8px}

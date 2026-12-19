@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const MAX = 16000;
-const VERSION = 'v29';
+const VERSION = 'v30';
 const MP_VER = '0.10.18';
 const MP_URLS = [
   `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`,
@@ -20,7 +20,7 @@ const THREE_URLS = [
 ];
 
 // ---------------------------------------------------------------- settings
-const DEF = { density: isMobile ? 6000 : 9000, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false, flow: 0.75, silent: true, mirror: 0, ghost: true };
+const DEF = { density: isMobile ? 4000 : 6500, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false, flow: 0.75, silent: true, mirror: 0, ghost: true };
 let S = { ...DEF };
 let hadSaved = false;
 try { const raw = localStorage.getItem('kf-settings'); hadSaved = !!raw; Object.assign(S, JSON.parse(raw || '{}')); } catch (e) {}
@@ -34,8 +34,6 @@ if (!hadSaved && RM) { S.shake = false; S.bloom = 0.3; }
 if (!(S.bloom >= 0 && S.bloom <= 1)) S.bloom = DEF.bloom;
 if (!['both', 'one', 'right', 'left'].includes(S.hand)) S.hand = 'both';
 S.cvd = !!S.cvd;
-// v29: the slow hand tracking that made people lower the particle count is fixed, so the count goes back up once
-try { if (hadSaved && !localStorage.getItem('kf-mig29')) { localStorage.setItem('kf-mig29', '1'); if (S.density < DEF.density) S.density = DEF.density; } } catch (e) {}
 S.morph = false; S.shuf = !!S.shuf; S.pshuf = !!S.pshuf; if (!S.shuf) S.smix = false; if (!S.pshuf) S.mix = false;
 if (!(S.flow >= 0 && S.flow <= 1)) S.flow = DEF.flow;
 if (typeof S.silent !== 'boolean') S.silent = true;
@@ -337,7 +335,7 @@ computeView();
 
 // ---------------------------------------------------------------- control state
 const ctl = { mode: 'shape', cx: 0, cy: 0, cz: 0, scale: 1, fist: 0, rollV: 0, roll: 0, rotY: 0, energy: 0.6, charge: 0, ringR: 1, bx0: -1, by0: 0, bx1: 1, by1: 0, shAng: 0 };
-let tau = 0, time = 0, count = Math.min(S.density, MAX);
+let tau = 0, time = 0, count = Math.min(S.density, isMobile ? 1800 : 3000);
 let modeShown = '';
 const HIST = 256, hT = new Float64Array(HIST), hX = new Float32Array(HIST), hY = new Float32Array(HIST), hZ = new Float32Array(HIST);
 let hHead = 0, hLen = 0;

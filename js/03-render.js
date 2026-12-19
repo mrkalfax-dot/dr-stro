@@ -84,7 +84,7 @@ function render2D() {
 
 // ---------------------------------------------------------------- renderer (WebGL2 via three.js, Canvas2D fallback)
 let renderer = null, scene, camera, mesh, geo, mat, bg = null, ctx2d = null, THREE = null;
-let pr = 1, prMax = 2;
+let pr = 1, prMax = 2, qSize = 1;
 
 const VERT = `
 attribute vec3 iPos; attribute vec3 iDir; attribute float iSeed;
@@ -344,9 +344,9 @@ async function initGL() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   let shaderBad = false;
   renderer.debug.onShaderError = () => { shaderBad = true; };
-  prMax = Math.min(devicePixelRatio || 1, 2);
-  if (isMobile) prMax = Math.min(prMax, 1.5);
-  pr = prMax;
+  // drawing every screen pixel of a dense phone or retina screen costs several times more for no visible gain
+  prMax = Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 1.75);
+  pr = Math.min(prMax, isMobile ? 1 : 1.25);
   renderer.setPixelRatio(pr);
   renderer.setSize(W, H);
   $('#stage').appendChild(renderer.domElement);
@@ -487,7 +487,7 @@ function render() {
     const aP = geo.attributes.iPos, aD = geo.attributes.iDir;
     aP.clearUpdateRanges(); aP.addUpdateRange(0, count * 3); aP.needsUpdate = true;
     aD.clearUpdateRanges(); aD.addUpdateRange(0, count * 3); aD.needsUpdate = true;
-    mat.uniforms.uLen.value = 0.2 * S.size * worldScale;
+    mat.uniforms.uLen.value = 0.2 * S.size * worldScale * qSize;
     mat.uniforms.uPx.value = (2 * Math.tan(FOV / 2 * Math.PI / 180)) / (H * pr);
     mat.uniforms.uGain.value = 0.9 * Math.pow(S.glow, 1.35) * Math.max(0.45, Math.min(1.3, 6000 / count));
     const u = bg.mat.uniforms;
@@ -532,22 +532,25 @@ function perfTick(now, rawDt) {
   hudTick();
   healthCheck();
   if (document.hidden || idleSkip) return;
-  const target = perf.refresh;
-  // the slow frames decide (p90), not the average: heat shows up as spikes first
-  const slow = perf.fps < target * 0.8 || perf.p90 > 1000 / target * 2;
-  if (slow && now - perf.lastChange > 1500) {
+  const target = perf.refresh, budget = 1000 / target;
+  // the slow frames decide (p90), not the average: stutter and heat show up there first.
+  // the two thresholds leave a clear gap, so the quality settles instead of flapping up and down.
+  if ((perf.p90 > budget * 1.35 || perf.fps < target * 0.82) && now - perf.lastChange > 700) {
     perf.good = 0; perf.lastChange = now;
+    // the heaviest thing first: glow, then drawing resolution, then how many swords
     if (bloomOn()) { bloomAuto = false; bloomOffs++; }
-    else if (renderer && pr > 1) { pr = Math.max(1, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
-    else count = Math.max(1500, Math.floor(count * 0.82));
-  } else if (perf.fps > target * 0.9 && perf.p90 < 1000 / target * 1.65) {
-    if (++perf.good >= 2 && now - perf.lastChange > 2000) {
+    else if (renderer && pr > 0.75) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
+    else if (qSize > 0.7) qSize = Math.max(0.7, qSize - 0.15);
+    else count = Math.max(700, Math.floor(count * 0.75));
+  } else if (perf.fps > target * 0.95 && perf.p90 < budget * 1.1) {
+    if (++perf.good >= 3 && now - perf.lastChange > 3000) {
       perf.good = 0; perf.lastChange = now;
       const cap = renderer ? S.density : Math.min(S.density, 3000);
-      if (count < cap) count = Math.min(cap, Math.floor(count * 1.12 + 200));
-      else if (renderer && pr < prMax) { pr = Math.min(prMax, pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
+      if (count < cap) count = Math.min(cap, Math.floor(count * 1.15 + 150));
+      else if (qSize < 1) qSize = Math.min(1, qSize + 0.15);
+      else if (renderer && pr < prMax) { pr = Math.min(prMax, pr + 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · ${VERSION}`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${qSize < 1 ? ' · boy ×' + qSize.toFixed(2) : ''} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${HT.del ? ' · el ' + HT.del + ' ' + Math.round(HT.ms) + ' ms' : ''} · ${VERSION}`;
 }

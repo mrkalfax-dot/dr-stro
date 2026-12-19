@@ -11,3 +11,4 @@ Kamera görüntüsü cihazdan çıkmaz ve ekranda gösterilmez.
 - Kod `js/` klasöründe, sırayla yüklenen 11 parçada (çekirdek, el takibi, çizim, ses, büyü katmanı, oyun, rünler, hareketler, arayüz, ekler, açılış).
 - `python3 tools/smoke.py` oyunu başsız Chrome'da açar; bütün menüleri, oyun modlarını, büyüleri, rünleri ve sesleri dener, 3D çizimin çalıştığını ve hiç hata çıkmadığını kontrol eder. Her yüklemeden önce çalıştırılır.
 - Ayar → Tanı raporunu kopyala: telefondaki kare hızı, el takibi süresi, ses durumu ve hataları tek mesajda verir.
+- `python3 tools/hand-test.py` el takibini sahte el noktalarıyla sürer (kamera modeli gerekmez): kalkan, yumruk ve işaret parmağının okunduğunu, kılıçların eli aynalı biçimde izlediğini ve küçük bir el hareketinin ekran dışına taşmadığını telefon ve bilgisayar boyutlarında kontrol eder.
