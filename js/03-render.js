@@ -514,8 +514,8 @@ function perfTick(now, rawDt, detMs) {
   const target = perf.refresh, budget = 1000 / target;
   // The first seconds are the only time the things you can SEE change may be settled: switching the
   // glow or the sky detail mid-play reads as a fault, not as help. After that only the gentle levers move.
-  if (!perf.t1) perf.t1 = now;
-  if (!perf.locked && now - perf.t1 > 6000) perf.locked = true;
+  const settling = now < 4000;            // still loading: nothing here is a fair measurement
+  if (!perf.locked && now > 14000) perf.locked = true;
   // Every change reallocates buffers, which is a freeze of its own, so the longer this goes on the more
   // reluctant it gets, a slow frame has to repeat before it counts, and resizes are spaced well apart.
   const calm = 1 + Math.min(3, perf.changes * 0.25);
@@ -523,7 +523,8 @@ function perfTick(now, rawDt, detMs) {
   perf.bad = (perf.p90 > budget * 1.6 || perf.fps < target * 0.82) ? perf.bad + 1 : 0;
   if (perf.bad >= 2 && now - perf.lastChange > 1500 * calm) {
     perf.good = 0; perf.bad = 0; perf.lastChange = now; perf.changes++;
-    if (bloomOn() && !perf.locked) { bloomAuto = false; bloomOffs = 3; }
+    if (settling) { /* let it load first */ }
+    else if (bloomOn() && !perf.locked) { bloomAuto = false; bloomOffs = 3; }
     else if (bgQ > 0 && !perf.locked) bgQ = 0;
     else if (fxQual > 0.7 && canResize) { fxQual = Math.max(0.7, fxQual - 0.15); fxResize(); perf.lastResize = now; }
     else if (renderer && pr > 0.75 && canResize) { pr = Math.max(0.75, pr - 0.125); renderer.setPixelRatio(pr); renderer.setSize(W, H); perf.lastResize = now; }

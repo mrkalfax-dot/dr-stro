@@ -289,7 +289,7 @@ function detect(now) {
     processLandmarks(res, now);
     if (HT.ms > 34) slowTracking(now); else HT.slowN = 0;
     if (nHands) { HT.sawT = now;
-      if (S.magic < 0.02 && !S.ghost && now - (HT.blindT || 0) > 60000) { HT.blindT = now; msg('Elini görüyorum ama Büyü halkaları kapalı, o yüzden ekranda bir şey belirmiyor. Ayar > Büyü bölümünden aç.', false, 7000); } } else if (HT.sawT === undefined) HT.sawT = now;
+      if (S.magic < 0.02 && now - (HT.blindT || 0) > 45000) { HT.blindT = now; msg('Elini görüyorum ama "Büyü halkaları" ayarı kapalı: kalkan, mühür ve mandala çizilmiyor. Ayar > Büyü bölümünden aç.', false, 8000); } } else if (HT.sawT === undefined) HT.sawT = now;
     else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
       msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }
