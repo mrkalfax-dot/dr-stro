@@ -1300,7 +1300,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'} · v21`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'} · v22`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3554,7 +3554,31 @@ function buildUI() {
   const tuneOff = () => { clearTimeout(tuneT); tuneT = setTimeout(() => { document.body.classList.remove('tuning'); sets.forEach(x => x.classList.remove('active')); }, 900); };
   sets.forEach(lb => {
     const k = lb.dataset.k, inp = lb.querySelector('input');
-    inp.addEventListener('pointerdown', () => tuneOn(lb));
+    // A bare touch used to throw the value to wherever the finger landed, so brushing a slider
+    // changed a setting you never meant to touch. It now moves by how far you drag instead:
+    // touching does nothing, and the value follows your finger from where it already was.
+    let drag = null, x0 = 0, v0 = 0;
+    lb.style.touchAction = 'none';
+    inp.style.pointerEvents = 'none';     // the whole row is the handle; the bar itself never jumps
+    lb.addEventListener('pointerdown', e => {
+      if (drag !== null) return;
+      drag = e.pointerId; x0 = e.clientX; v0 = +inp.value;
+      e.preventDefault();
+      try { lb.setPointerCapture(drag); } catch (err) {}
+      tuneOn(lb);
+    });
+    lb.addEventListener('pointermove', e => {
+      if (e.pointerId !== drag) return;
+      const mn = +inp.min, mx = +inp.max, st = +inp.step || 0.01;
+      const span = Math.max(80, inp.clientWidth - 22);
+      let v = v0 + (e.clientX - x0) / span * (mx - mn);
+      v = Math.max(mn, Math.min(mx, Math.round(v / st) * st));
+      if (Math.abs(v - +inp.value) > 1e-9) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    const dragEnd = e => { if (e.pointerId !== drag) return; try { lb.releasePointerCapture(drag); } catch (err) {} drag = null; tuneOff(); };
+    lb.addEventListener('pointerup', dragEnd);
+    lb.addEventListener('pointercancel', dragEnd);
+    lb.addEventListener('click', e => e.preventDefault());
     inp.addEventListener('input', () => {
       tuneOn(lb);
       S[k] = +inp.value; lb.querySelector('b').textContent = FMT[k](S[k]);
@@ -3597,7 +3621,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v21 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v22 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;

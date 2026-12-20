@@ -77,6 +77,25 @@ async def main():
             check(f'all {len(btns)} other buttons do something', not dead, dead)
             await pg.evaluate("closeSheets()")
 
+            # ---- a slider must ignore a plain touch and follow a drag, and every tab must fit
+            await pg.evaluate("closeSheets(); document.querySelector('#bSet').click()"); await pg.wait_for_timeout(400)
+            await pg.evaluate("S.glow = 1.2; document.querySelector('#shSet [data-k=glow] input').value = 1.2")
+            box = await pg.locator('#shSet [data-k=glow] input').bounding_box()
+            await pg.mouse.click(box['x'] + box['width'] - 12, box['y'] + box['height'] / 2); await pg.wait_for_timeout(250)
+            v1 = await pg.evaluate("S.glow")
+            check('touching a slider changes nothing', abs(v1 - 1.2) < 1e-6, v1)
+            await pg.mouse.move(box['x'] + 40, box['y'] + box['height'] / 2); await pg.mouse.down()
+            await pg.mouse.move(box['x'] + 160, box['y'] + box['height'] / 2, steps=8); await pg.mouse.up()
+            await pg.wait_for_timeout(250)
+            check('dragging a slider changes it', (await pg.evaluate("S.glow")) > v1 + 0.1)
+            tall = []
+            for t in ('stGor', 'stBuyu', 'stSes', 'stEl'):
+                await pg.evaluate(f"document.querySelector('#shSet .tabs [data-t={t}]').click()"); await pg.wait_for_timeout(200)
+                r = await pg.evaluate("(() => { const s = document.querySelector('#shSet'); return [s.scrollHeight, s.clientHeight]; })()")
+                if r[0] > r[1] + 4: tall.append((t, r))
+            check('every settings tab fits without scrolling', not tall, tall)
+            await pg.evaluate("closeSheets()")
+
             # ---- every tab in every panel really shows its own content
             await pg.evaluate("closeSheets()")
             bad = []
