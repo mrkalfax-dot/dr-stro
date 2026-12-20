@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TAARRUZ smoke test: opens the game in headless Chrome, plays every menu, mode, spell and rune
+"""TAARRUZ smoke test: opens it in headless Chrome, plays every menu and spell
 from the keyboard and the touch screen, and fails on any page error or if the 3D swords do not draw.
 Run from the repo root:  python3 tools/smoke.py   (needs: pip install playwright, and Chrome)."""
 import asyncio, math, os, subprocess, sys, time
@@ -40,13 +40,11 @@ async def main():
             await pg.mouse.up(); await pg.wait_for_timeout(300)
             # every sheet and tab
             await pg.evaluate("document.querySelector('#bMenu').click()"); await pg.wait_for_timeout(200)
-            for sel in ['#bPal', '#bBook', '#bSet']:
+            for sel in ['#bPal', '#bSet']:
                 await pg.evaluate(f"document.querySelector('{sel}').click()"); await pg.wait_for_timeout(250)
             await pg.evaluate("document.querySelector('#bPal').click()"); await pg.evaluate("document.querySelector('#bShuf').click()"); await pg.wait_for_timeout(200)
             await pg.evaluate("document.querySelector('#shPal .tabs [data-t=lkPal]').click()"); await pg.evaluate("document.querySelector('#bPshuf').click()"); await pg.wait_for_timeout(200)
             await pg.evaluate("document.querySelector('#typeGrid button[data-i=\"2\"]').click(); document.querySelector('#palGrid button[data-i=\"3\"]').click()")
-            await pg.evaluate("document.querySelector('#bBook').click()"); await pg.wait_for_timeout(200)
-            check('help text in the book', await pg.evaluate("document.querySelectorAll('#shBook .help li').length > 10"))
             await pg.evaluate("document.querySelector('#bSet').click()"); await pg.wait_for_timeout(200)
             for tab, sels in (('stSes', ['#bMcol', '#bCvd']),
                               ('stEl', ['#bShake', '#bHand', '#bDiag'])):
@@ -59,18 +57,7 @@ async def main():
             for k in ['1', '2', '4', '5', '6', '7', '8', '9', 'g', ' ', '3', 'q', 'e', 'x', 'h', 'j', 'u', 'ArrowRight', 'ArrowLeft']:
                 await pg.keyboard.press(k); await pg.wait_for_timeout(220)
             # each game mode
-            for m in ['adv', 'time', 'surv', 'rune']:
-                await pg.keyboard.press('0'); await pg.wait_for_timeout(300)
-                if not await pg.evaluate("document.querySelector('#gameStart').classList.contains('show')"):
-                    await pg.keyboard.press('0'); await pg.wait_for_timeout(300)
-                await pg.evaluate(f"document.querySelector('#gmList button[data-m={m}]').click()"); await pg.wait_for_timeout(4200)
-                st = await pg.evaluate("[window.__kf.game.phase, document.body.classList.contains('menu')]")
-                check(f'game mode {m} plays and the menu folds away', st[0] == 'play' and not st[1])
-                for k in ['q', 'x', ' ', '3', 'u']:
-                    await pg.keyboard.press(k); await pg.wait_for_timeout(250)
-                await pg.keyboard.press('Escape'); await pg.wait_for_timeout(150); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(150)
-                await pg.keyboard.press('0'); await pg.wait_for_timeout(200)
-            # sounds render without errors
+
 
             await pg.wait_for_timeout(500)
             check('no page errors', not errs)

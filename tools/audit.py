@@ -47,13 +47,13 @@ async def main():
             check(f'all {len(keys)} sliders change their setting, show a value and are saved', not bad, bad)
 
             # ---- the panel openers really open their own panel, from a clean start
-            opens = {'bPal': '#shPal', 'bBook': '#shBook', 'bSet': '#shSet', 'bGame': '#gameStart'}
+            opens = {'bPal': '#shPal', 'bSet': '#shSet'}
             wrong = []
             for bid, sel in opens.items():
-                await pg.evaluate("closeSheets(); if (game.on) gameToggle(false);"); await pg.wait_for_timeout(250)
+                await pg.evaluate("closeSheets();"); await pg.wait_for_timeout(250)
                 await pg.evaluate(f"document.querySelector('#{bid}').click()"); await pg.wait_for_timeout(450)
                 if not await pg.evaluate(f"document.querySelector('{sel}').classList.contains('show')"): wrong.append(bid)
-            await pg.evaluate("closeSheets(); if (game.on) gameToggle(false);")
+            await pg.evaluate("closeSheets();")
             check('every panel button opens its panel', not wrong, wrong)
             await pg.evaluate("document.querySelector('#bTut').click()"); await pg.wait_for_timeout(600)
             check('the tutorial button starts the tutorial', await pg.evaluate("!!document.querySelector('#tut.show, .tut.show, #tutBox')"))
@@ -66,13 +66,12 @@ async def main():
             dead = []
             for bid in btns:
                 if bid in skip: continue
-                before = await pg.evaluate("JSON.stringify([S, document.body.className, game.on])")
+                before = await pg.evaluate("JSON.stringify([S, document.body.className])")
                 n0 = len(errs)
                 await pg.evaluate(f"document.querySelector('#{bid}').click()")
                 await pg.wait_for_timeout(180)
-                after = await pg.evaluate("JSON.stringify([S, document.body.className, game.on])")
+                after = await pg.evaluate("JSON.stringify([S, document.body.className])")
                 if before == after and len(errs) == n0: dead.append(bid)
-                if await pg.evaluate('game.on'): await pg.evaluate('gameToggle(false)')
                 await pg.evaluate("document.querySelectorAll('.sheet').forEach(s => s.classList.add('show'))")
             check(f'all {len(btns)} other buttons do something', not dead, dead)
             await pg.evaluate("closeSheets()")
@@ -97,9 +96,10 @@ async def main():
             locked = await pg.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('kf-settings')||'{}');
               d.density = 99; d.glow = 9; d.magic = 0; localStorage.setItem('kf-settings', JSON.stringify(d)); return 1; })()""")
             await pg.reload(); await pg.wait_for_timeout(2500)
+            # saf kılıç modunda mühür/kıvılcım/uzay bilerek sıfır; kilit yine de kayıtlı veriyi yok saymalı
             check('the locked look values ignore anything saved',
-                  await pg.evaluate("S.glow === 1 && S.magic === 0.85 && S.density > 1000"),
-                  await pg.evaluate("[S.density, S.glow, S.magic]"))
+                  await pg.evaluate("S.glow === 1 && S.density > 1000 && S.magic === 0 && S.space === 0"),
+                  await pg.evaluate("[S.density, S.glow, S.magic, S.space]"))
             check('no look sliders are left in the settings',
                   await pg.evaluate("!document.querySelector('#shSet [data-k=density],#shSet [data-k=glow],#shSet [data-k=magic],#shSet [data-k=space],#shSet [data-k=sparks],#shSet [data-k=bloom],#shSet [data-k=size],#shSet [data-k=speed]')"))
             await pg.evaluate("closeSheets()")
@@ -107,7 +107,7 @@ async def main():
             # ---- every tab in every panel really shows its own content
             await pg.evaluate("closeSheets()")
             bad = []
-            for sheet, opener in (('#shSet', '#bSet'), ('#shPal', '#bPal'), ('#shBook', '#bBook')):
+            for sheet, opener in (('#shSet', '#bSet'), ('#shPal', '#bPal')):
                 await pg.evaluate("closeSheets()"); await pg.evaluate(f"document.querySelector('{opener}').click()"); await pg.wait_for_timeout(350)
                 tabs = await pg.evaluate(f"[...document.querySelectorAll('{sheet} .tabs button')].map(b => b.dataset.t)")
                 for t in tabs:
@@ -144,8 +144,10 @@ async def main():
             # ---- the picture never goes blank and never fills the screen with white
             await pg.evaluate("document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show'))")
             await pg.wait_for_timeout(1500)
-            shot = await pg.screenshot()
-            check('something is actually drawn', len(shot) > 20000, len(shot))
+            # ekran görüntüsünün boyutu kötü bir ölçü: saf kılıç modunda resim kapkara zemin
+            # üstünde keskin şekiller olduğu için çok iyi sıkışıyor. Pikselden bakıyoruz.
+            drawn = await pg.evaluate("variance(document.querySelector('#stage canvas'))")
+            check('something is actually drawn', drawn > 3, drawn)
             r = await pg.evaluate("[diagVis, nanFixes, count, Number.isFinite(ctl.cx)]")
             check('swords stay on screen and finite', r[0] > 10 and r[1] == 0 and r[3], r)
 

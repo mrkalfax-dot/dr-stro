@@ -18,6 +18,10 @@ const THREE_URLS = [
 ];
 
 // ---------------------------------------------------------------- settings
+// Saf kılıç modu: ekranda yalnızca uçan kılıçlar olsun diye oyun, rünler, mühürler,
+// kıvılcımlar ve arka plan bulutsusu devre dışı. İkinci tuval hiç oluşturulmuyor; ölçüm
+// karenin bütün ağırlığının o tuvalin piksellerinde olduğunu gösterdi.
+const PURE = true;
 const DEF = { density: isMobile ? 7000 : 12000, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0.4, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false };
 let S = { ...DEF };
 let hadSaved = false;
@@ -25,6 +29,7 @@ try { const raw = localStorage.getItem('kf-settings'); hadSaved = !!raw; Object.
 const LOOK = ['density', 'size', 'speed', 'glow', 'bloom', 'magic', 'sparks', 'space'];
 if (!S.mus2) { S.music = 0.4; S.mus2 = 1; }   // yeni ortam müziği bir kez açılır; sonra kullanıcı ne derse o
 for (const k of LOOK) S[k] = DEF[k];
+if (PURE) { S.space = 0; S.magic = 0; S.sparks = 0; }
 // people who ask their device for less motion start with no shake, no vibration and a softer flash
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 // v7: the camera image is never shown and only the front camera is used
@@ -38,6 +43,7 @@ S.cvd = !!S.cvd;
 const save = () => { try { localStorage.setItem('kf-settings', JSON.stringify(S)); } catch (e) {} };
 
 const PALETTES = [
+  { name: 'Kılıç', c: ['#eef4ff', '#7dff9a', '#dcff5c'] },
   { name: 'Yeşim', c: ['#5dff7a', '#e6ff4a', '#ffd34a'] },
   { name: 'Altın', c: ['#ffb627', '#ffe27a', '#ff7a2a'] },
   { name: 'Buz', c: ['#4ad8ff', '#a9f0ff', '#6a8cff'] },
@@ -945,33 +951,42 @@ function buildSpace2D() {
   space2D = cv;
 }
 function render2D() {
-  const c = ctx2d, w = c.canvas.width, h = c.canvas.height, gl = S.glow, fa = 0.72 - 0.2 * Math.min(1, (gl - 0.4) / 1.6);
+  const c = ctx2d, w = c.canvas.width, h = c.canvas.height, gl = S.glow, fa = PURE ? 0.94 : 0.72 - 0.2 * Math.min(1, (gl - 0.4) / 1.6);
   par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-  c.fillStyle = `rgba(4,5,14,${fa.toFixed(3)})`; c.fillRect(0, 0, w, h);
+  c.fillStyle = PURE ? `rgba(0,0,0,${fa.toFixed(3)})` : `rgba(4,5,14,${fa.toFixed(3)})`; c.fillRect(0, 0, w, h);
   if (space2D && S.space > 0.01) { c.globalAlpha = fa * S.space; c.drawImage(space2D, -w * 0.03 - par.x * w * 0.02, -h * 0.03 + par.y * h * 0.02); c.globalAlpha = 1; }
-  c.globalCompositeOperation = 'lighter';
-  const f = h / 2 / Math.tan(FOV / 2 * Math.PI / 180), L = 0.2 * S.size * worldScale, passes = gl > 1.05 ? 2 : 1;
+  const f = h / 2 / Math.tan(FOV / 2 * Math.PI / 180), L = 0.155 * S.size * worldScale, passes = gl > 1.05 ? 2 : 1;
   for (let pass = 0; pass < passes; pass++)
+  for (let core = 0; core < 2; core++)
   for (let k = 0; k < colTable.length; k++) {
     const list = byCol[k]; if (!list.length || list[0] >= count) continue;
+    c.globalCompositeOperation = pass ? 'lighter' : 'source-over';
     c.strokeStyle = c.fillStyle = colTable[k];
-    c.lineWidth = pass ? Math.max(2, 4.2 * pr * gl) : Math.max(1, 1.4 * pr * (0.75 + 0.25 * gl));
-    c.globalAlpha = pass ? Math.min(0.35, (gl - 1) * 0.3) : Math.min(1, 0.25 + 0.55 * gl);
+    c.lineWidth = pass ? Math.max(2, 4.2 * pr * gl) : core ? Math.max(1.5, 2.3 * pr) : Math.max(0.7, 0.9 * pr);
+    c.globalAlpha = pass ? Math.min(0.35, (gl - 1) * 0.3) : core ? 1 : 0.92;
     c.beginPath(); let dots = 0;
     for (let n = 0; n < list.length; n++) {
       const i = list[n]; if (i >= count) break;
       const j = i * 3, z = CAM_Z - pos[j + 2]; if (z < 0.5) continue;
       const s = f / z, t = ptype[i], x0 = w / 2 + pos[j] * s, y0 = h / 2 - pos[j + 1] * s;
+      if (core && t !== 0 && t !== 3) continue;
       if (t === 0 || t === 3) {
-        const dl = Math.hypot(dirv[j], dirv[j + 1], dirv[j + 2]) || 1, LL = t ? L * 0.45 : L, tl = LL * (1 + Math.min(t ? 8 : 4, dl * (t ? 0.3 : 0.12)));
-        c.moveTo(x0 - dirv[j] / dl * tl * s, y0 + dirv[j + 1] / dl * tl * s); c.lineTo(x0 + dirv[j] / dl * LL * s, y0 - dirv[j + 1] / dl * LL * s);
+        // Kılıç: iki ucu sivri, ortası geniş ince bir mekik. Referanstaki biçim bu; sabit
+        // genişlikte bir çizgi hiç benzemiyordu. Dolu çizilir, bu yüzden üst üste binenler
+        // birbirini kapatır ve yığın bulanık bir ışık lekesine dönüşmez.
+        const dl = Math.hypot(dirv[j], dirv[j + 1], dirv[j + 2]) || 1;
+        const ux = dirv[j] / dl, uy = -dirv[j + 1] / dl;
+        const hl = (t ? L * 0.5 : L) * (1 + Math.min(1.1, dl * 0.045)) * s;
+        const ax = ux * hl, ay = uy * hl;
+        if (core) { c.moveTo(x0 - ax * 0.38, y0 - ay * 0.38); c.lineTo(x0 + ax * 0.38, y0 + ay * 0.38); }
+        else { c.moveTo(x0 - ax, y0 - ay); c.lineTo(x0 + ax, y0 + ay); }
       } else if (t === 1) { const r = L * 0.45 * s; c.moveTo(x0 - r, y0); c.lineTo(x0 + r, y0); c.moveTo(x0, y0 - r); c.lineTo(x0, y0 + r); }
       else if (t === 4) { const r = L * 0.3 * s; c.moveTo(x0 + r, y0); c.arc(x0, y0, r, 0, TAU); }
       else dots++;
     }
     c.stroke();
-    if (dots && !pass) {
+    if (dots && !pass && !core) {
       c.beginPath();
       for (let n = 0; n < list.length; n++) {
         const i = list[n]; if (i >= count) break;
@@ -1499,7 +1514,7 @@ function perfTick(now, rawDt) {
       }
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${renderer ? '' : ' · büyü ×' + fxPr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v29`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${renderer ? '' : ' · büyü ×' + fxPr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v30`;
 }
 
 // ---------------------------------------------------------------- ses v8: v40'taki ses düzeni geri getirildi — ana hatta sınırlayıcı, ses bütçesi, daha dolgun vuruş ve kılıç tınıları
@@ -1830,7 +1845,7 @@ const fxc = document.createElement('canvas'); fxc.id = 'fx';
 const stageEl = $('#stage');
 let fx = null, fxPr = 1, fxShaking = false;
 const FX = { shake: 0, flash: 0, slow: 0, stop: 0, red: 0, preview: 0, sparks: [] };
-function fxInit() { stageEl.appendChild(fxc); fx = fxc.getContext('2d'); fxResize(); ambInit(); }
+function fxInit() { if (PURE) return; stageEl.appendChild(fxc); fx = fxc.getContext('2d'); fxResize(); ambInit(); }
 let fxQ = 1;   // büyü katmanının çözünürlük payı; kalite yöneticisi bunu oynatıyor
 function fxResize() { if (!fx) return; fxPr = Math.max(0.5, Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2) * fxQ); fxc.width = Math.round(W * fxPr); fxc.height = Math.round(H * fxPr); }
 function rng(s) { s = (s >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -3625,11 +3640,12 @@ function loop(now) {
   P.kontrol += performance.now() - pt; pt = performance.now();
   step(sdt, now);
   P.parcacik += performance.now() - pt; pt = performance.now();
-  gameTick(sdt); movesTick(sdt, now);
+  if (!PURE) gameTick(sdt);
+  movesTick(sdt, now);
   P.oyun += performance.now() - pt; pt = performance.now();
   render();
   P.cizim += performance.now() - pt; pt = performance.now();
-  fxDraw(dt, now);
+  if (!PURE) fxDraw(dt, now);
   P.buyu += performance.now() - pt; pt = performance.now();
   audioTick(dt, now);
   P.ses += performance.now() - pt;
@@ -3798,7 +3814,7 @@ function buildUI() {
     else { S.mix = false; if (keepPal) { S.types = keepPal.types.slice(); S.pals = keepPal.pals.slice(); S.palette = keepPal.palette; keepPal = null; } else { S.types = S.types.slice(0, 1); S.pals = S.pals.slice(0, 1); S.palette = S.pals[0]; } }
     applyPalette(); markPal(); save();
   };
-  $('#bGame').onclick = () => { closeSheets(); gameToggle(!game.on); };
+  if ($('#bGame')) $('#bGame').onclick = () => { closeSheets(); gameToggle(!game.on); };
   markShape(); markPal();
   $('#shapeGrid').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
@@ -3888,7 +3904,7 @@ function buildUI() {
   $('#bMenu').onclick = () => { const open = document.body.classList.toggle('menu'); if (!open) closeSheets(); };
   $('#bPal').onclick = () => toggleSheet('#shPal');
   $('#bSet').onclick = () => toggleSheet('#shSet');
-  $('#bBook').onclick = () => toggleSheet('#shBook');
+  if ($('#bBook')) $('#bBook').onclick = () => toggleSheet('#shBook');
   // tabs inside a panel
   document.addEventListener('click', e => { const b = e.target.closest('.tabs button'); if (!b) return;
     const sh = b.closest('.sheet'); if (!sh) return;
@@ -3896,7 +3912,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v29 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}\nkare: ${profLine()}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v30 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}\nkare: ${profLine()}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
