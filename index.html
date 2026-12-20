@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3">
 <link rel="manifest" href="manifest.webmanifest?v=3">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=20">
 <style>
 .introLogo{display:block;width:min(150px,34vw);height:auto;margin:0 auto 6px;filter:drop-shadow(0 0 18px rgba(60,255,140,.45));animation:logoIn 1.1s cubic-bezier(.2,.8,.2,1) both,logoGlow 3.2s ease-in-out 1.1s infinite alternate}
 @keyframes logoIn{from{opacity:0;transform:scale(.6) rotate(-30deg)}to{opacity:1;transform:none}}
@@ -51,13 +51,14 @@
   <button id="bCam" title="El takibi"><svg viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.6L8 13"/></svg><span>El takibi</span></button>
   <button id="bGame" title="Oyun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/></svg><span>Oyun</span></button>
   <button id="bPal" title="Görünüm"><i id="palDot" class="dot"></i><span>Görünüm</span></button>
+  <button id="bBook" title="Büyü Kitabı"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span>Kitap</span></button>
   <button id="bSet" title="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ayar</span></button>
 </nav>
 
 
 <section id="shPal" class="sheet">
   <header>Görünüm <small>Şu an: <b id="shapeName">Küre</b></small></header>
-  <div class="tabs" data-for="look"><button class="on" data-t="lkShape">Şekil</button><button data-t="lkPal">Parçacık ve renk</button></div>
+  <div class="tabs"><button class="on" data-t="lkShape">Şekil</button><button data-t="lkPal">Parçacık ve renk</button></div>
   <div id="lkShape" class="tab on">
   <div class="row"><button id="bShuf" class="ghost wide">Karıştır</button></div>
   <div id="shapeGrid" class="grid"></div>
@@ -79,7 +80,6 @@
   <label class="set" data-k="size">Parçacık boyu <b></b><input type="range" min="0.5" max="2.2" step="0.05"><i>Her parçacığın büyüklüğü.</i></label>
   <label class="set" data-k="glow">Parlaklık <b></b><input type="range" min="0.4" max="2" step="0.05"><i>Parçacıkların ve ışık izlerinin parlaması.</i></label>
   <label class="set" data-k="bloom">Işıma <b></b><input type="range" min="0" max="1" step="0.05"><i>Yalnızca en parlak parçacıkların etrafına yumuşak bir ışık hâlesi ekler. Akıcılık düşerse kendiliğinden kapanır. Sıfırda kapalıdır.</i></label>
-  <label class="set" data-k="flow">Akıcılık <b></b><input type="range" min="0" max="1" step="0.05"><i>Yüksekte kılıçlar bir sürü gibi kıvrılarak, süzülerek uçar. Düşükte şekle sıkı ve hızlı yapışır.</i></label>
   <label class="set" data-k="speed">Akış hızı <b></b><input type="range" min="0.2" max="2.5" step="0.05"><i>Parçacıkların ne kadar hızlı hareket ettiği.</i></label>
   </div>
   <div id="stBuyu" class="tab">
@@ -90,7 +90,6 @@
   </div>
   <div id="stSes" class="tab">
   <label class="set" data-k="vol">Efekt sesi <b></b><input type="range" min="0" max="1" step="0.05"><i>Hareket, patlama ve geçit sesleri. Elin dururken ses çıkmaz.</i></label>
-  <div class="row"><button id="bSilent" class="ghost">Sessiz modda da çal: açık</button></div>
   <label class="set" data-k="music">Ortam müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Arkada çalan yumuşak çan müziği. Sıfırda kapalıdır.</i></label>
   <label class="set" data-k="gmus">Oyun müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Yalnızca oyun sırasında çalan davul ve bas. Dalga ilerledikçe hızlanır, bossta ağırlaşır. Sıfırda kapalıdır.</i></label>
   </div>
@@ -105,20 +104,16 @@
     <button id="bHand" class="ghost camOnly">Eller: ikisi de</button>
   </div>
   <div class="row">
-    <button id="bGhost" class="ghost camOnly">Hayalet el açık</button>
-    <button id="bDebug" class="ghost">Performans göstergesi kapalı</button>
-  </div>
-  <div class="row"><button id="bFs" class="ghost wide">Tam ekran</button></div>
-  <div class="row"><button id="bDiag" class="ghost wide">Tanı raporunu kopyala</button></div>
-  <div class="row">
     <button id="bCvd" class="ghost">Renk dostu büyü renkleri kapalı</button>
     <button id="bTut" class="ghost">Tanıtımı göster</button>
   </div>
+    <div class="row"><button id="bFs" class="ghost">Tam ekran</button><button id="bDiag" class="ghost">Tanı raporunu kopyala</button></div>
   <p id="perf" class="perf"></p>
   </div>
 </section>
 
-<template id="helpTpl">
+<section id="shBook" class="sheet">
+  <header>Büyü Kitabı</header>
   <p class="sub">Büyü Arenası</p>
   <div class="gmRunes"><span><svg viewBox="0 0 24 24"><path d="M5 6l7 12 7-12" style="stroke:#ff4a5a"/></svg>Bağla</span><span><svg viewBox="0 0 24 24"><path d="M5 18l7-12 7 12" style="stroke:#ff9a2a"/></svg>Alev okları</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14L5 18h14" style="stroke:#7ad8ff"/></svg>Şimşek</span><span><svg viewBox="0 0 24 24"><path d="M4 12h16" style="stroke:#ffd54a"/></svg>Kesik</span><span><svg viewBox="0 0 24 24"><path d="M12 4v16" style="stroke:#7dffb0"/></svg>Işık sütunu</span><span><svg viewBox="0 0 24 24"><path d="M19 6H5l14 12H5" style="stroke:#c9b8ff"/></svg>Girdap</span></div>
   <p class="goHint">İşaret parmağınla havaya bu işaretleri çiz, işaret uyunca büyü kendiliğinden olur. Olmazsa yavaşla ya da parmağını kapat. Mühürleri hızlı uçan parçacıklarınla kır. Mor kürelere ve boss atışlarına açık elinin kalkanını tut, dokunmatikte iki parmakla. Yumruğunu sıkıp açınca patlama olur, mana dolunca bu patlama süper güce dönüşür. Parlayan simgelere elini götürüp güçlendirme topla. Esc ile duraklat.</p>
@@ -140,30 +135,17 @@
     <li><b>İki elle işaret</b><span>Işın: iki parmak ucunun arasındaki ışın, boyu boyunca değdiği her şeyi yakar.</span></li>
     <li><b>İki el</b><span>Ellerin arasında bir çekim kuyusu açılır, mühürleri içine çeker; yumruklarını sıkarsan içindekileri ezer. Ellerini zıt yönde çevir: girdap döner. Ellerini hızla birleştir (alkış): patlama. İki el açıkken mandala içine giren atışları eritir.</span></li>
     <li><b>Oyun</b><span>Menüdeki Oyun düğmesi Büyü Arenası'nı açar: Macera, Zamana karşı, Hayatta kal ve Rün Ustası modları var. Mühürleri parçacıklarla kır, altın mühür ekstra puan verir, zırhlı mühür patlamayla kırılır, bölünen mühür ikiye ayrılır. Mor kürelere ve boss atışlarına açık el kalkanı tut. Her 5 dalgada bir boss gelir. Mana dolunca yumruk açmak süper güç olur. Parlayan simgelere elini götürerek yavaşlatma, çift puan, can ve güç topla. Esc duraklatır.</span></li>
-    <li><b>Büyü Kitabı 📖</b><span>Menüdeki Kitap düğmesi bütün hareketleri gösterir. Dene'ye basıp hareketi yaparsan yanar. Oyun bir hareketini karıştırıyorsa Öğret'e bas, hareketi 3 saniye göster: o hareket bundan sonra senin elinden tanınır.</span></li>
-    <li><b>Günlük</b><span>Oyun menüsündeki Günlük modunda o gün herkes aynı dalgaları ve aynı bossu görür. Günün ilk denemesi resmidir, her gün oynarsan serin büyür. Tekrar oynarken ekranın altında bugünkü en iyi denemenin hayaleti yazar: önde misin, geride mi. Sonucu Paylaş ile gönderebilirsin.</span></li>
-    <li><b>Hayalet el ve okuma halkası</b><span>Kamera elini görünce ekranda silik bir el iskeleti belirir. Yeni bir hareket okunurken elinin çevresinde bir halka dolar ve hareketin adı yazar. Halka dolmadan elin değişirse kısa bir kıvılcım söner. Ayar'dan kapatabilirsin.</span></li>
     <li><b>Şekil karışımı</b><span>Şekil bölümünde karışımı açıp 6 şekle kadar seç: parçacıklar şekiller arasında paylaşılır. Dönüşüm açıkken seçtiğin şekiller birkaç saniyede bir birbirine dönüşür.</span></li>
     <li><b>Kamerasız</b><span>Sürükle: akış. Basılı tut, sonra bırak: topla ve patlat. Çift dokun: yağmur. Hızla yukarı kaydır: fırlatma. İki parmak: büyüt ve döndür, oyunda kalkan. Üç parmak: fırtına.</span></li>
     <li><b>Bilgisayarda klavye</b><span>1 kalkan, 2 yağmur, 3 fırlatma, 4 bariyer, 5 kanat, 6 fırtına, 7 topla, 8 mandala, 9 geçit, 0 oyun, Q V rünü, E ters V, X Z, H yatay, J dikey, U ters Z, Delete çizimi siler, Esc duraklat, boşluk patlama, oklar şekil değiştirir.</span></li>
     <li><b>Ses</b><span>Elin dururken sessizdir. Elini salladıkça hava sesi, büyülerde ateş çıtırtısı ve yumuşak tınılar duyulur. Ortam müziğini Ayar bölümünden açabilirsin. Oyunda davullu oyun müziği çalar, Ayar'daki Oyun müziği ile kısabilir ya da kapatabilirsin. iPhone sessiz moddaysa ses duyulmaz.</span></li>
   </ul>
-</template>
+</section>
 
-<div id="gameStart" class="go gmWrap"><div class="goBox gm"><p class="goT">Büyü Arenası <small id="gmBadges"></small></p><div id="gmList" class="gmList"></div><div class="row"><button id="gmHow" class="ghost">Nasıl oynanır</button><button id="gmClose" class="ghost">Kapat</button></div></div></div>
+<div id="gameStart" class="go gmWrap"><div class="goBox gm"><p class="goT">Büyü Arenası <small id="gmBadges"></small></p><div id="gmList" class="gmList"></div><div class="row"><button id="gmClose" class="ghost">Kapat</button></div></div></div>
 <div id="gameOver" class="go"><div class="goBox"><p class="goT" id="goT">Oyun bitti</p><b id="goScore">0</b><span id="goRank"></span><small id="goBest"></small><div id="goStats" class="goStats"></div><small id="goBadges" class="goBadges"></small><div class="row"><button id="goAgain" class="big">Tekrar oyna</button><button id="goModes" class="ghost">Mod seç</button></div><button id="goClose" class="ghost goX">Kapat</button></div></div>
 
 <div id="scrim" class="scrim"></div>
-<script defer src="js/01-core.js?v=42"></script>
-<script defer src="js/02-hands.js?v=42"></script>
-<script defer src="js/03-render.js?v=42"></script>
-<script defer src="js/04-sound.js?v=42"></script>
-<script defer src="js/05-magic.js?v=42"></script>
-<script defer src="js/06-game.js?v=42"></script>
-<script defer src="js/07-runes.js?v=42"></script>
-<script defer src="js/08-loop-moves-input.js?v=42"></script>
-<script defer src="js/09-ui.js?v=42"></script>
-<script defer src="js/10-extras.js?v=42"></script>
-<script defer src="js/11-boot.js?v=42"></script>
+<script type="module" src="app.js?v=20"></script>
 </body>
 </html>

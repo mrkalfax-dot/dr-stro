@@ -6,7 +6,7 @@ import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 8811
+PORT = 8821
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails, errs = [], []
 
@@ -55,9 +55,9 @@ async def main():
                 if not await pg.evaluate(f"document.querySelector('{sel}').classList.contains('show')"): wrong.append(bid)
             await pg.evaluate("closeSheets(); if (game.on) gameToggle(false);")
             check('every panel button opens its panel', not wrong, wrong)
-            await pg.evaluate("document.querySelector('#bTut').click()"); await pg.wait_for_timeout(500)
-            check('the tutorial button starts the tutorial', await pg.evaluate("tut.on === true"))
-            await pg.evaluate("tutEnd(true); closeSheets();"); await pg.wait_for_timeout(300)
+            await pg.evaluate("document.querySelector('#bTut').click()"); await pg.wait_for_timeout(600)
+            check('the tutorial button starts the tutorial', await pg.evaluate("!!document.querySelector('#tut.show, .tut.show, #tutBox')"))
+            await pg.keyboard.press('Escape'); await pg.evaluate("closeSheets()"); await pg.wait_for_timeout(300)
 
             # ---- every other button: clicking it changes something and breaks nothing
             await pg.evaluate("document.querySelectorAll('.sheet').forEach(s => s.classList.add('show'))")
@@ -100,10 +100,10 @@ async def main():
             check('reset restores every default', all(r), r)
 
             # ---- settings survive a reload
-            await pg.evaluate("S.glow = 1.75; S.flow = 0.2; save()")
+            await pg.evaluate("S.glow = 1.75; S.size = 1.5; save()")
             await pg.reload(); await pg.wait_for_timeout(2500)
-            r = await pg.evaluate("[S.glow, S.flow]")
-            check('settings survive a reload', abs(r[0] - 1.75) < 1e-6 and abs(r[1] - 0.2) < 1e-6, r)
+            r = await pg.evaluate("[S.glow, S.size]")
+            check('settings survive a reload', abs(r[0] - 1.75) < 1e-6 and abs(r[1] - 1.5) < 1e-6, r)
 
             # ---- keyboard controls all reach the game
             await pg.click('#goTouch'); await pg.wait_for_timeout(400)
