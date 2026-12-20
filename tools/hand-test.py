@@ -103,6 +103,22 @@ async def main():
             check('a failure there falls back without crashing', await pg.evaluate("HW.dead === true && camOn === true"))
             await ctx.close()
 
+            # ---- the model cannot be reached at all: the loading ring must come down and the game stay usable
+            print('--- model yok ---')
+            ctx = await b.new_context(viewport={'width': 390, 'height': 844}, permissions=['camera'])
+            pg = await ctx.new_page()
+            await pg.add_init_script("window.__mpBases = ['/yok-boyle-bir-yer'];")
+            await pg.goto(f'http://localhost:{PORT}/index.html')
+            await pg.wait_for_timeout(2500)
+            await pg.click('#goCam')
+            gone = False
+            for _ in range(20):
+                await pg.wait_for_timeout(1000)
+                if not await pg.evaluate("!!document.querySelector('#prep.show')"): gone = True; break
+            check('loading ring always comes down', gone)
+            check('the game still runs after that', await pg.evaluate("perf.fps > 5 && !!renderer"))
+            await ctx.close()
+
             check('no page errors', not errs)
             for e in errs[:10]: print('    ', e)
             await b.close()

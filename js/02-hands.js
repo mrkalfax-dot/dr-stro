@@ -243,7 +243,7 @@ function workerStart() {
   let w;
   try { w = new Worker('js/worker-hands.js', { type: 'module' }); } catch (e) { HW.dead = true; return; }
   HW.w = w;
-  const giveUp = setTimeout(() => { if (!HW.ready) workerDrop('açılmadı'); }, 12000);
+  const giveUp = setTimeout(() => { if (!HW.ready) workerDrop('açılmadı'); }, 9000);
   w.onerror = () => workerDrop('hata');
   w.onmessage = ev => {
     const m = ev.data;
@@ -252,7 +252,7 @@ function workerStart() {
       HW.busy = false;
       const ms = performance.now() - HW.sentAt; HT.ms = HT.n ? HT.ms + (ms - HT.ms) * 0.15 : ms; HT.n++; HT.errs = 0;
       afterResult(m, performance.now());
-    } else if (m.type === 'error') { if (++HT.errs >= 3) workerDrop('hata'); HW.busy = false; }
+    } else if (m.type === 'error') { HW.busy = false; if (!HW.ready || ++HT.errs >= 3) workerDrop('hata: ' + m.msg); }
   };
   const M = lsGet('kf-delms', {});
   const delegate = (M.gpuFail || 0) >= 2 ? 'CPU' : !M.GPU ? 'GPU' : !M.CPU ? (M.GPU < 40 ? 'GPU' : 'CPU') : M.GPU <= M.CPU ? 'GPU' : 'CPU';
@@ -262,7 +262,10 @@ function workerDrop(why) {
   if (HW.w) { try { HW.w.terminate(); } catch (e) {} }
   HW.w = null; HW.ready = false; HW.busy = false; HW.dead = true;
   console.warn('hand worker dropped:', why);
-  if (camOn && !landmarker) initHands().catch(e => console.error(e));   // carry on, on this thread
+  if (camOn && !landmarker) {
+    initHands().then(() => prepShow(false))
+      .catch(e => { console.error(e); prepShow(false); msg('El algılama yüklenemedi. İnternet bağlantını kontrol et. Dokunarak oynayabilirsin.', true, 7000); });
+  } else prepShow(false);
 }
 async function initHands(force) {
   // tools/hand-test.py feeds synthetic landmarks through this, so gestures and tracking can be tested without the camera model
@@ -374,7 +377,10 @@ function afterResult(res, now) {
   else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
     msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
 }
+let prepGuard = 0;
 function prepShow(on) {
+  clearTimeout(prepGuard);
+  if (on) prepGuard = setTimeout(() => prepShow(false), 16000);   // never leave the player staring at it
   let el = $('#prep');
   if (!el) { el = document.createElement('div'); el.id = 'prep'; el.className = 'prep'; el.innerHTML = '<div class="prepRing"><i></i><i></i><i></i></div><p>Büyü çemberi hazırlanıyor…</p><small>İlk açılışta birkaç saniye sürebilir. Bu arada dokunarak oynayabilirsin.</small>'; document.body.appendChild(el); }
   el.classList.toggle('show', !!on);
