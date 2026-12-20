@@ -814,9 +814,9 @@ function hwDrop() {
   hw = null; hwReady = false; inFlight = false; hwFailed = true; pumpOff();
   if (camOn && !landmarker) initHands().catch(() => {});
 }
-function grabFrame() {
+function grabFrame(src) {
   const o = capOpt ? { resizeWidth: CAP_W, resizeHeight: CAP_H, resizeQuality: 'low' } : undefined;
-  return createImageBitmap(video, o).catch(e => { if (capOpt) { capOpt = false; return createImageBitmap(video); } throw e; });
+  return createImageBitmap(src, o).catch(e => { if (capOpt) { capOpt = false; return createImageBitmap(src); } throw e; });
 }
 function pumpFrame() {
   if (!camOn || !hw || !hwReady || inFlight || video.readyState < 2) return;
@@ -824,7 +824,8 @@ function pumpFrame() {
   lastVideoTime = video.currentTime;
   inFlight = true;
   const ts = performance.now();
-  grabFrame().then(bm => {
+  const src = modelSrc();
+  grabFrame(src).then(bm => {
     if (!hw || !camOn) { try { bm.close(); } catch (e) {} inFlight = false; return; }
     hw.postMessage({ type: 'frame', bitmap: bm, ts }, [bm]);
   }).catch(() => { inFlight = false; });
@@ -853,7 +854,7 @@ function detect(now) {
   lastVideoTime = video.currentTime; lastDetect = now;
   try {
     const t0 = performance.now();
-    const res = landmarker.detectForVideo(video, now);
+    const res = landmarker.detectForVideo(modelSrc(), now);
     detTook += (performance.now() - t0 - detTook) * 0.2;
     if (detLast) detRate += (1000 / Math.max(1, now - detLast) - detRate) * 0.2;
     detLast = now;
@@ -1378,6 +1379,40 @@ function render() {
 const perf = { frames: 0, t0: 0, fps: 60, refresh: 60, samples: [], good: 0, lastChange: 0 };
 let diagVis = -1, nanFixes = 0;
 let modelHands = 0, modelSeen = 0, dropT = 0, detErr = '';
+// Modele ne gönderdiğimizi ölçüyoruz. Kamera açık, okuma dönüyor ama gönderdiğimiz resim
+// bomboşsa sorun modelde değil, ona verdiğimiz görüntüdedir. iOS görünmeyen bir videoya kare
+// üretmeyi bırakabildiği için bu gerçekten olabiliyor; o durumda tuval kopyasına geçiyoruz.
+let srcMode = 'video', frameVar = -1, probeT = 0;
+const grabCv = document.createElement('canvas'), grabCx = grabCv.getContext('2d', { willReadFrequently: false });
+const probeCv = document.createElement('canvas'), probeCx = (probeCv.width = 32, probeCv.height = 24, probeCv.getContext('2d', { willReadFrequently: true }));
+function modelSrc() {
+  if (srcMode !== 'canvas') return video;
+  const w = video.videoWidth || 640, h = video.videoHeight || 480;
+  if (grabCv.width !== w) { grabCv.width = w; grabCv.height = h; }
+  grabCx.drawImage(video, 0, 0, w, h);
+  return grabCv;
+}
+function variance(src) {
+  try {
+    probeCx.drawImage(src, 0, 0, 32, 24);
+    const d = probeCx.getImageData(0, 0, 32, 24).data;
+    let m = 0; const n = 32 * 24;
+    for (let i = 0; i < d.length; i += 4) m += (d[i] + d[i + 1] + d[i + 2]) / 3;
+    m /= n; let v = 0;
+    for (let i = 0; i < d.length; i += 4) { const q = (d[i] + d[i + 1] + d[i + 2]) / 3 - m; v += q * q; }
+    return Math.sqrt(v / n);
+  } catch (e) { return -1; }
+}
+function probeSource(now) {
+  if (!camOn || video.readyState < 2 || now - probeT < 1500) return;
+  probeT = now;
+  frameVar = variance(modelSrc());
+  if (frameVar >= 0 && frameVar < 1.5 && srcMode === 'video') {
+    const alt = (srcMode = 'canvas', variance(modelSrc()));
+    if (alt > 1.5) { msg('Kamera görüntüsü tuval üzerinden okunuyor.', false, 2200); frameVar = alt; }
+    else srcMode = 'video';
+  }
+}
 function healthCheck() {
   // make sure the swords are finite and on screen; recover if the simulation ever blew up
   if (!Number.isFinite(ctl.cx) || !Number.isFinite(ctl.cy) || !Number.isFinite(ctl.cz) || !Number.isFinite(ctl.scale)) {
@@ -1420,7 +1455,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v24`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v25`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3474,6 +3509,7 @@ function loop(now) {
   if (FX.slow > 0) FX.slow -= dt;
   if (FX.stop > 0) FX.stop -= dt;
   detect(now);
+  probeSource(now);
   predictHands(now);
   updateControl(dt, now);
   step(sdt, now);
@@ -3744,7 +3780,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v24 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v25 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
@@ -3849,6 +3885,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     get selfTest() { return selfTest; }, get diagVis() { return diagVis; }, get nanFixes() { return nanFixes; },
     get detRate() { return detRate; }, get detTook() { return detTook; }, get hw() { return hw; }, get hwReady() { return hwReady; }, predictHands,
     get modelHands() { return modelHands; }, get modelSeen() { return modelSeen; }, get detErr() { return detErr; },
+    get srcMode() { return srcMode; }, get frameVar() { return frameVar; }, variance, modelSrc,
     get modeKey() { return modeKey; }, get landmarker() { return landmarker; }, get sheetOpen() { return sheetOpen; },
     closeSheets, gameToggle, gameStart, bloomOn, save, msg, setShape };
   for (const k in live) { const d = Object.getOwnPropertyDescriptor(live, k); try { Object.defineProperty(window, k, d.get ? { get: d.get, configurable: true } : { value: d.value, writable: true, configurable: true }); } catch (e) {} }

@@ -52,6 +52,11 @@ async def main():
                 await pg.wait_for_timeout(2500)
                 st = await pg.evaluate("[camOn, 1, nHands, hands[0].present]")
                 check(label + ': camera on, hand seen', st[0] and st[2] == 1 and st[3], st)
+                # the picture we hand the model must actually contain something. A hidden video can
+                # quietly stop producing frames, and then the model finds nothing however well it runs.
+                await pg.wait_for_timeout(1800)
+                fv = await pg.evaluate('[frameVar, srcMode]')
+                check(label + ': the picture given to the model is not blank', fv[0] > 1.5, fv)
                 check(label + ': open palm makes the shield', (await pg.evaluate("ctl.mode")) == 'shield', await pg.evaluate("ctl.mode"))
                 # the swords follow the hand across the screen
                 # the picture is mirrored like a mirror, so the hand moving right sends the swords left

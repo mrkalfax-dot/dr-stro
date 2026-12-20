@@ -1,6 +1,6 @@
 // TAARRUZ service worker: the game opens offline after the first visit, and this also clears
 // whatever an older version of the app left cached on the device.
-const V = 'taarruz-r24';
+const V = 'taarruz-r25';
 const SHELL = ['./', './index.html', './style.css', './app.js', './hand-worker.js', './logo.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lib/three.module.min.js'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|storage\.googleapis\.com)\//;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
