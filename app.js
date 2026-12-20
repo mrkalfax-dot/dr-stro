@@ -1470,21 +1470,36 @@ function perfTick(now, rawDt) {
   healthCheck();
   if (document.hidden || idleSkip) return;
   const target = perf.refresh;
+  // Ölçüldü: sade modda parçacık sayısının kareye maliyeti yok denecek kadar az (400 ile 3000
+  // arasında fark çıkmadı), bütün yük iki tuvalin piksel sayısında. Eskiden yönetici sade modda
+  // yalnızca parçacık sayısını kısıyordu, yani hiç etkisi olmayan şeyi; çözünürlüğe hiç
+  // dokunmuyordu. Telefonun 1500 parçacıkta 22 fps'e saplanıp kalmasının sebebi buydu.
   if (perf.fps < target * 0.8 && now - perf.lastChange > 1500) {
     perf.good = 0; perf.lastChange = now;
     if (bloomOn()) { bloomAuto = false; bloomOffs++; }
-    else if (renderer && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
-    else count = Math.max(1500, Math.floor(count * 0.82));
+    else if (renderer) {
+      if (pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
+      else count = Math.max(1500, Math.floor(count * 0.82));
+    } else if (fxQ > 0.5) { fxQ = Math.max(0.5, fxQ - 0.15); fxResize(); }        // önce büyü katmanı
+    else if (pr > 0.75) { pr = Math.max(0.75, pr - 0.25); resize2D(); }           // sonra ana tuval
+    else count = Math.max(900, Math.floor(count * 0.85));                          // en son sayı
   } else if (perf.fps > target * 0.94) {
     if (++perf.good >= 3 && now - perf.lastChange > 2500) {
       perf.good = 0; perf.lastChange = now;
       const cap = renderer ? S.density : Math.min(S.density, 3000);
-      if (count < cap) count = Math.min(cap, Math.floor(count * 1.12 + 200));
-      else if (renderer && pr < prMax) { pr = Math.min(prMax, pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
-      else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
+      if (renderer) {
+        if (count < cap) count = Math.min(cap, Math.floor(count * 1.12 + 200));
+        else if (pr < prMax) { pr = Math.min(prMax, pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H); }
+        else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
+      } else {
+        // sade modda sayı bedava: önce onu doldur, sonra çözünürlüğü geri çıkar
+        if (count < cap) count = Math.min(cap, Math.floor(count * 1.15 + 300));
+        else if (pr < Math.min(devicePixelRatio || 1, 1.5)) { pr = Math.min(Math.min(devicePixelRatio || 1, 1.5), pr + 0.25); resize2D(); }
+        else if (fxQ < 1) { fxQ = Math.min(1, fxQ + 0.15); fxResize(); }
+      }
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v28`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)}${renderer ? '' : ' · büyü ×' + fxPr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v29`;
 }
 
 // ---------------------------------------------------------------- ses v8: v40'taki ses düzeni geri getirildi — ana hatta sınırlayıcı, ses bütçesi, daha dolgun vuruş ve kılıç tınıları
@@ -1816,7 +1831,8 @@ const stageEl = $('#stage');
 let fx = null, fxPr = 1, fxShaking = false;
 const FX = { shake: 0, flash: 0, slow: 0, stop: 0, red: 0, preview: 0, sparks: [] };
 function fxInit() { stageEl.appendChild(fxc); fx = fxc.getContext('2d'); fxResize(); ambInit(); }
-function fxResize() { if (!fx) return; fxPr = Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2); fxc.width = Math.round(W * fxPr); fxc.height = Math.round(H * fxPr); }
+let fxQ = 1;   // büyü katmanının çözünürlük payı; kalite yöneticisi bunu oynatıyor
+function fxResize() { if (!fx) return; fxPr = Math.max(0.5, Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2) * fxQ); fxc.width = Math.round(W * fxPr); fxc.height = Math.round(H * fxPr); }
 function rng(s) { s = (s >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
 const toSX = x => (W / 2 + x / halfW * W / 2) * fxPr, toSY = y => (H / 2 - y / halfH * H / 2) * fxPr, toSL = l => l / halfW * W / 2 * fxPr;
@@ -3316,6 +3332,9 @@ function gmArp(t, f, amp) {
 
 // ---------------------------------------------------------------- main loop
 let last = 0, lastInteract = performance.now(), idleSkip = false, frameN = 0;
+const prof = { el: 0, kontrol: 0, parcacik: 0, oyun: 0, cizim: 0, buyu: 0, ses: 0, n: 0 };
+function profLine() { const n = Math.max(1, prof.n); return ['el', 'kontrol', 'parcacik', 'oyun', 'cizim', 'buyu', 'ses'].map(k => k + ' ' + (prof[k] / n).toFixed(2)).join(' · ') + ' ms/kare'; }
+function profReset() { for (const k in prof) prof[k] = 0; }
 // ---------------------------------------------------------------- hand moves: a real throw, and one power of its own for every gesture
 // throw: close the hand, swing and open it (or push the open palm at the screen): a short draw-back, then a comet leaves the hand
 // in the swing's direction, as strong as the swing was fast, bends a little toward the seal nearest its line and bursts on impact
@@ -3599,16 +3618,22 @@ function loop(now) {
   const dt = Math.min(rawDt, 50) / 1000, sdt = (FX.slow > 0 ? dt * 0.3 : dt) * (FX.stop > 0 ? 0.05 : 1);
   if (FX.slow > 0) FX.slow -= dt;
   if (FX.stop > 0) FX.stop -= dt;
-  detect(now);
-  probeSource(now);
-  predictHands(now);
+  let pt = performance.now(); const P = prof;
+  detect(now); probeSource(now); predictHands(now);
+  P.el += performance.now() - pt; pt = performance.now();
   updateControl(dt, now);
+  P.kontrol += performance.now() - pt; pt = performance.now();
   step(sdt, now);
-  gameTick(sdt);
-  movesTick(sdt, now);
+  P.parcacik += performance.now() - pt; pt = performance.now();
+  gameTick(sdt); movesTick(sdt, now);
+  P.oyun += performance.now() - pt; pt = performance.now();
   render();
+  P.cizim += performance.now() - pt; pt = performance.now();
   fxDraw(dt, now);
+  P.buyu += performance.now() - pt; pt = performance.now();
   audioTick(dt, now);
+  P.ses += performance.now() - pt;
+  P.n++;
   perfTick(now, rawDt);
 }
 
@@ -3871,7 +3896,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v28 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v29 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}\nkare: ${profLine()}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
@@ -3879,7 +3904,7 @@ function buildUI() {
     else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); }
   };
   $('#bReset').onclick = () => {
-    S = { ...DEF }; if (RM) { S.shake = false; S.bloom = 0.3; } bloomAuto = true; bloomOffs = 0; applyCvd(); fixLooks(); fixShapes(); save(); syncSliders(); markToggles(); applyPalette(); markPal(); setShape(0); markShape();
+    S = { ...DEF, mus2: 1 }; if (RM) { S.shake = false; S.bloom = 0.3; } bloomAuto = true; bloomOffs = 0; applyCvd(); fixLooks(); fixShapes(); save(); syncSliders(); markToggles(); applyPalette(); markPal(); setShape(0); markShape();
     count = Math.min(S.density, renderer ? MAX : 3000); ctl.roll = 0; ctl.rollV = 0; touch.scale = 1; scatter(); setVolume(S.vol); setMusic(S.music); msg('Ayarlar varsayılana döndü.', false, 1500);
   };
   $('#goAgain').onclick = () => { hideGameOver(); gameStart(); };
@@ -3980,6 +4005,8 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     get modelHands() { return modelHands; }, get modelSeen() { return modelSeen; }, get detErr() { return detErr; },
     get srcMode() { return srcMode; }, get frameVar() { return frameVar; }, variance, modelSrc,
     snd, buildAudio, musicTick, ney, bell, boom, whoosh, crackle, blades, swell, superSound, outNode,
+    prof, profLine, profReset,
+    get fxPr() { return fxPr; }, get fxc() { return fxc; }, resize2D, fxResize,
     get modeKey() { return modeKey; }, get landmarker() { return landmarker; }, get sheetOpen() { return sheetOpen; },
     closeSheets, gameToggle, gameStart, bloomOn, save, msg, setShape };
   for (const k in live) { const d = Object.getOwnPropertyDescriptor(live, k); try { Object.defineProperty(window, k, d.get ? { get: d.get, configurable: true } : { value: d.value, writable: true, configurable: true }); } catch (e) {} }
