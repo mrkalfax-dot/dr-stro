@@ -1314,24 +1314,51 @@ function bloomRender() {
   B.quad.material = B.comp; B.comp.uniforms.tSrc.value = B.a.texture; B.comp.uniforms.uAmt.value = 1.7 * S.bloom * Math.pow(S.glow, 0.7);
   const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(B.qs, B.qc); renderer.autoClear = ac;
 }
+let selfFail = 0, selfRT = null, mode2D = '';
 function glSelfTest() {
-  // draw only the swords and count lit pixels; if nothing shows although swords are on screen, switch to the 2D renderer
+  // Kılıçları küçük bir hedefe çiz ve yanan pikselleri say. Önceden ekranın kendi tamponu
+  // okunuyordu; orada kareler ekrana verildikten sonra içerik tanımsız oluyor, iPhone'da
+  // çoğu zaman sıfır dönüyordu. Oyun da bu yüzden boşuna "çizilemedi" deyip 2D'ye düşüyordu.
+  // Kendi hedefimize çizip oradan okumak her zaman geçerli, üstelik çok daha ucuz.
   if (!renderer || !mesh) return;
   try {
-    const gl = renderer.getContext();
-    bg.mesh.visible = false; render(); bg.mesh.visible = true;
-    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    const buf = new Uint8Array(w * h * 4);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-    let lit = 0; for (let i = 0; i < buf.length; i += 16) if (buf[i] + buf[i + 1] + buf[i + 2] > 45) lit++;
+    if (!selfRT) selfRT = new THREE.WebGLRenderTarget(160, 320);
+    const bv = bg.mesh.visible; bg.mesh.visible = false;
+    // küçük hedefte ince kılıçlar piksel altı kalır ve hiçbir şey yanmaz; ışıma geçişinde
+    // olduğu gibi kalınlığı hedefin ölçeği kadar büyütüyoruz
+    const px = mat.uniforms.uPx.value, k = Math.max(1, (H * pr) / 320);
+    mat.uniforms.uPx.value = px * k;
+    const prevT = renderer.getRenderTarget(), prevC = new THREE.Color(), prevA = renderer.getClearAlpha();
+    renderer.getClearColor(prevC);
+    renderer.setRenderTarget(selfRT); renderer.setClearColor(0x000000, 1); renderer.clear();
+    renderer.render(scene, camera);
+    const buf = new Uint8Array(160 * 320 * 4);
+    renderer.readRenderTargetPixels(selfRT, 0, 0, 160, 320, buf);
+    renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA); bg.mesh.visible = bv; mat.uniforms.uPx.value = px;
+    let lit = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] + buf[i + 1] + buf[i + 2] > 45) lit++;
     selfTest = lit + ' px';
-    if (lit < 30 && diagVis > 15) {
+    if (lit < 20 && diagVis > 15) selfFail++; else selfFail = 0;
+    // Tek kötü kare yetmez; üst üste iki kez boş çıkarsa 3D gerçekten çizmiyordur.
+    if (selfFail >= 2) {
       try { renderer.dispose(); renderer.domElement.remove(); } catch (e) {}
-      renderer = null; mat = null; geo = null; mesh = null; bg = null;
+      renderer = null; mat = null; geo = null; mesh = null; bg = null; selfRT = null;
       init2D('bos');
     }
   } catch (e) { selfTest = 'hata'; console.warn(e); }
 }
+// WebGL gerçekten düşerse 2D'ye geçmek doğru; bunu tahminle değil, tarayıcının kendi
+// bildirimiyle anlıyoruz.
+function watchContextLoss() {
+  if (!renderer) return;
+  renderer.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    selfTest = 'bağlam kaybı';
+    try { renderer.dispose(); renderer.domElement.remove(); } catch (x) {}
+    renderer = null; mat = null; geo = null; mesh = null; bg = null; selfRT = null;
+    init2D('baglam');
+  }, { once: true });
+}
+
 function init2D(why = '') {
   const c = document.createElement('canvas');
   $('#stage').appendChild(c);
@@ -1341,8 +1368,7 @@ function init2D(why = '') {
   count = Math.min(count, 3000);
   const sd = document.querySelector('#shSet [data-k=density] input');
   if (sd) { sd.max = 3000; if (+sd.value > 3000) sd.value = 3000; const vd = sd.parentNode.querySelector('b'); if (vd) vd.textContent = Math.min(S.density, 3000).toLocaleString('tr-TR'); }
-  const reason = /yüklenemedi/.test(why) ? '3D motoru indirilemedi' : /shader/.test(why) ? '3D çizim bu cihazda açılamadı' : /WebGL2/.test(why) ? 'Bu cihazda WebGL2 yok' : why === 'bos' ? '3D çizim bu cihazda görünmedi' : '3D mod açılamadı';
-  msg(reason + ', sade çizim modu kullanılıyor.', false, 5000);
+  mode2D = /yüklenemedi/.test(why) ? 'motor inmedi' : /shader/.test(why) ? 'gölgelendirici' : /WebGL2/.test(why) ? 'WebGL2 yok' : why === 'baglam' ? 'bağlam kaybı' : why === 'bos' ? 'boş çizim' : why || 'bilinmiyor';
 }
 function resize2D() { const c = ctx2d.canvas; c.width = W * pr; c.height = H * pr; buildSpace2D(); }
 
@@ -1455,7 +1481,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v25`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v26`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3780,7 +3806,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v25 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v26 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
@@ -3865,16 +3891,18 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     const tb = sh.querySelector(':scope > .tabs'); if (tb) box.appendChild(tb);
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    const had = !!navigator.serviceWorker.controller; let done = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+    // Sayfa artık kendi kendine hiç yenilenmiyor. Eskiden yeni sürüm bulununca yeniden
+    // yükleniyordu; kamera izni penceresi de bir güncelleme kontrolü tetiklediği için izni
+    // verir vermez oyun başa sarıyor, izni ikinci kez vermek gerekiyordu. Kendi dosyalarımız
+    // zaten ağdan taze geldiği için yenilemeye gerek yok.
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
   fxInit();
   let why = '';
   try { await initGL(); } catch (e) { console.warn('WebGL failed, using Canvas2D', e); why = String(e && e.message || e); init2D(why); }
   applyPalette();
   requestAnimationFrame(loop);
-  if (renderer) { setTimeout(glSelfTest, 2500); setTimeout(glSelfTest, 9000); }
+  if (renderer) { watchContextLoss(); setTimeout(glSelfTest, 2500); setTimeout(glSelfTest, 4200); setTimeout(glSelfTest, 9000); }
   // the test tools in tools/ read the game's own state; these are live views, not copies
   window.__kf = { ctl, S, get count() { return count; }, perf, hands, setShape, touch, game, portals, FX };
   const live = { hands, FX, DEF, morph, rune, snd, tut, touch,
@@ -3882,7 +3910,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     get renderer() { return renderer; },
     get count() { return count; }, get pr() { return pr; }, get nHands() { return nHands; }, get camOn() { return camOn; },
     get halfW() { return halfW; }, get halfH() { return halfH; }, get W() { return W; }, get H() { return H; },
-    get selfTest() { return selfTest; }, get diagVis() { return diagVis; }, get nanFixes() { return nanFixes; },
+    get selfTest() { return selfTest; }, get mode2D() { return mode2D; }, get diagVis() { return diagVis; }, get nanFixes() { return nanFixes; },
     get detRate() { return detRate; }, get detTook() { return detTook; }, get hw() { return hw; }, get hwReady() { return hwReady; }, predictHands,
     get modelHands() { return modelHands; }, get modelSeen() { return modelSeen; }, get detErr() { return detErr; },
     get srcMode() { return srcMode; }, get frameVar() { return frameVar; }, variance, modelSrc,
