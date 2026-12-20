@@ -109,6 +109,23 @@ async def main():
             check('the hand is carried forward between readings', st[2] > 0.001, st[2])
             await ctx.close()
 
+            # ---- a hand the model found must never be thrown away by our own right/left filter
+            ctx = await b.new_context(viewport={'width': 402, 'height': 812}, permissions=['camera'])
+            pg = await ctx.new_page()
+            pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
+            await pg.add_init_script(POSES)
+            await pg.goto(f'http://localhost:{PORT}/index.html')
+            await pg.wait_for_timeout(2200)
+            await pg.evaluate("S.hand = 'right'; save();")      # the model labels this hand the other way
+            await pg.click('#goCam')
+            await pg.wait_for_timeout(2500)
+            check('a mismatched hand setting cannot blank the hand', await pg.evaluate('modelHands === 1 && nHands === 1'),
+                  await pg.evaluate('[modelHands, nHands, S.hand]'))
+            await pg.wait_for_timeout(3500)
+            check('the hand setting heals itself', (await pg.evaluate('S.hand')) == 'both', await pg.evaluate('S.hand'))
+            check('nothing failed quietly after the reading', not (await pg.evaluate('detErr')), await pg.evaluate('detErr'))
+            await ctx.close()
+
             check('no page errors', not errs)
             for e in errs[:10]: print('    ', e)
             await b.close()

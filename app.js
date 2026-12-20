@@ -554,7 +554,21 @@ function pickHands(res, L) {
 }
 function processLandmarks(res, now) {
   let L = res.landmarks || [];
+  modelHands = L.length;
+  if (modelHands) modelSeen = now;
   if (S.hand !== 'both' && L.length) L = pickHands(res, L);
+  // The model found a hand and our own right/left filter threw it away. That is what "it does not
+  // see my hand" felt like: the camera and the model were fine all along. Use the hand anyway, and
+  // if it keeps happening, put the setting back to both hands and say so.
+  if (modelHands && !L.length) {
+    L = [res.landmarks[0]];
+    if (!dropT) dropT = now;
+    else if (now - dropT > 2500 && S.hand !== 'both') {
+      S.hand = 'both'; save(); if (toggleSync) toggleSync();
+      msg('Elin okunuyordu ama el seçimi ayarı onu eliyordu. Ayar iki ele alındı.', false, 5200);
+      dropT = 0;
+    }
+  } else if (L.length) dropT = 0;
   const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
   const dist = (a, b) => Math.hypot((a.x - b.x) * vw, (a.y - b.y) * vh);
   const list = L.slice(0, 2).map(lm => {
@@ -784,10 +798,12 @@ function hwStart() {
     detTook += ((d.took || 0) - detTook) * 0.2;
     if (detLast) detRate += (1000 / Math.max(1, now - detLast) - detRate) * 0.2;
     detLast = now;
-    processLandmarks(d, now);
-    // if the worker reads and reads but never once finds a hand, something about the frames it
-    // gets is wrong on this device: go back to reading on the game thread, which is slower but sure
-    if (++hwReads > 120 && !lastHandT) { msg('El algılama yedek yola geçti.', false, 2200); hwDrop(); }
+    try { processLandmarks(d, now); }
+    catch (err) { detErr = String((err && err.message) || err).slice(0, 60); console.warn(err); }
+    // Only give up on the worker if it is reading frames and the model itself never finds anything.
+    // (An earlier version counted readings instead, so it dropped the worker after four seconds
+    //  whenever the player simply had not raised a hand yet. That was wrong.)
+    if (++hwReads > 400 && !modelSeen) { hwReads = 0; msg('El algılama yedek yola geçti.', false, 2200); hwDrop(); }
   };
   hw.postMessage({ type: 'init', urls: MP_URLS, model: MODEL_URL, numHands: 2, stub: window.__hwStub || 0 });
   return true;
@@ -842,7 +858,7 @@ function detect(now) {
     if (detLast) detRate += (1000 / Math.max(1, now - detLast) - detRate) * 0.2;
     detLast = now;
     processLandmarks(res, now);
-  } catch (e) { console.warn(e); }
+  } catch (e) { detErr = String((e && e.message) || e).slice(0, 60); console.warn(e); }
 }
 
 async function startCamera() {
@@ -1361,6 +1377,7 @@ function render() {
 // ---------------------------------------------------------------- adaptive performance
 const perf = { frames: 0, t0: 0, fps: 60, refresh: 60, samples: [], good: 0, lastChange: 0 };
 let diagVis = -1, nanFixes = 0;
+let modelHands = 0, modelSeen = 0, dropT = 0, detErr = '';
 function healthCheck() {
   // make sure the swords are finite and on screen; recover if the simulation ever blew up
   if (!Number.isFinite(ctl.cx) || !Number.isFinite(ctl.cy) || !Number.isFinite(ctl.cz) || !Number.isFinite(ctl.scale)) {
@@ -1403,7 +1420,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · el ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında` : ''} · v23`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v24`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3593,7 +3610,7 @@ function calibEnd(cancel) {
   save(); if (uiSync) uiSync(); bell(659.25, 0.08, 1.1);
   msg('El ayarı kaydedildi. Hassasiyet %' + Math.round(S.sens * 100) + '. Ayar bölümünden değiştirebilirsin.', false, 3600);
 }
-let uiSync = null;
+let uiSync = null, toggleSync = null;
 const HAND_LBL = { both: 'Eller: ikisi de', one: 'Eller: yalnızca biri', right: 'Eller: yalnızca sağ', left: 'Eller: yalnızca sol' };
 function markRuneIcons() { const ks = ['v', 'a', 'z', 'h', 'i', 's']; document.querySelectorAll('.gmRunes svg path').forEach((pth, j) => { if (ks[j]) pth.style.stroke = RUNES[ks[j]].c; }); }
 
@@ -3652,7 +3669,8 @@ function buildUI() {
   const pct = v => Math.round(v * 100) + '%', offPct = v => v > 0 ? Math.round(v * 100) + '%' : 'Kapalı';
   const FMT = { bloom: offPct, density: v => Math.round(v).toLocaleString('tr-TR'), size: pct, glow: pct, speed: pct, magic: offPct, sparks: offPct, space: offPct, vol: offPct, music: offPct, gmus: offPct, sens: pct };
   const sets = [...document.querySelectorAll('#shSet .set')];
-  const syncSliders = () => sets.forEach(lb => { const k = lb.dataset.k, inp = lb.querySelector('input'), v = k === 'density' && !renderer ? Math.min(S.density, 3000) : +S[k]; inp.value = v; lb.querySelector('b').textContent = FMT[k](v); });
+  const fill = (lb, inp) => { const mn = +inp.min, mx = +inp.max; lb.style.setProperty('--v', mx > mn ? (+inp.value - mn) / (mx - mn) : 0); };
+  const syncSliders = () => sets.forEach(lb => { const k = lb.dataset.k, inp = lb.querySelector('input'), v = k === 'density' && !renderer ? Math.min(S.density, 3000) : +S[k]; inp.value = v; lb.querySelector('b').textContent = FMT[k](v); fill(lb, inp); });
   let tuneT = 0, prevT = 0;
   const tuneOn = lb => { clearTimeout(tuneT); document.body.classList.add('tuning'); sets.forEach(x => x.classList.toggle('active', x === lb)); };
   const tuneOff = () => { clearTimeout(tuneT); tuneT = setTimeout(() => { document.body.classList.remove('tuning'); sets.forEach(x => x.classList.remove('active')); }, 900); };
@@ -3685,7 +3703,7 @@ function buildUI() {
     lb.addEventListener('click', e => e.preventDefault());
     inp.addEventListener('input', () => {
       tuneOn(lb);
-      S[k] = +inp.value; lb.querySelector('b').textContent = FMT[k](S[k]);
+      S[k] = +inp.value; lb.querySelector('b').textContent = FMT[k](S[k]); fill(lb, inp);
       const now = performance.now();
       if (k === 'density') { if (!renderer) S.density = Math.min(S.density, 3000); spawnTo(S.density); count = Math.min(S.density, MAX); perf.lastChange = now; }
       if (k === 'vol') { setVolume(S.vol); if (now - prevT > 260) { prevT = now; whoosh(0.3, 0.35, 900, 2600); crackle(0.12, 0.3, 14, 1); } }
@@ -3698,8 +3716,9 @@ function buildUI() {
     });
     for (const ev of ['change', 'pointerup', 'pointercancel', 'touchend']) inp.addEventListener(ev, tuneOff);
   });
+  if (!renderer) $('#shSet [data-k=density] input').max = 3000;   // the filled part must be worked out from the final range
   syncSliders(); uiSync = syncSliders;
-  if (!renderer) $('#shSet [data-k=density] input').max = 3000;
+  toggleSync = () => markToggles();
   const markToggles = () => { $('#bMcol').textContent = S.mcol ? 'Büyü rengi: parçacıklarla aynı' : 'Büyü rengi: ateş turuncusu'; $('#bShake').textContent = S.shake ? 'Sarsıntı ve titreşim açık' : 'Sarsıntı ve titreşim kapalı'; $('#bShake').classList.toggle('on', !!S.shake);
     const bh = $('#bHand'); if (bh) { bh.textContent = HAND_LBL[S.hand]; bh.classList.toggle('on', S.hand !== 'both'); }
     const bc = $('#bCvd'); if (bc) { bc.textContent = S.cvd ? 'Renk dostu büyü renkleri açık' : 'Renk dostu büyü renkleri kapalı'; bc.classList.toggle('on', S.cvd); }
@@ -3725,7 +3744,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v23 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v24 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
@@ -3829,6 +3848,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     get halfW() { return halfW; }, get halfH() { return halfH; }, get W() { return W; }, get H() { return H; },
     get selfTest() { return selfTest; }, get diagVis() { return diagVis; }, get nanFixes() { return nanFixes; },
     get detRate() { return detRate; }, get detTook() { return detTook; }, get hw() { return hw; }, get hwReady() { return hwReady; }, predictHands,
+    get modelHands() { return modelHands; }, get modelSeen() { return modelSeen; }, get detErr() { return detErr; },
     get modeKey() { return modeKey; }, get landmarker() { return landmarker; }, get sheetOpen() { return sheetOpen; },
     closeSheets, gameToggle, gameStart, bloomOn, save, msg, setShape };
   for (const k in live) { const d = Object.getOwnPropertyDescriptor(live, k); try { Object.defineProperty(window, k, d.get ? { get: d.get, configurable: true } : { value: d.value, writable: true, configurable: true }); } catch (e) {} }
