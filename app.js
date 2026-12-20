@@ -18,11 +18,12 @@ const THREE_URLS = [
 ];
 
 // ---------------------------------------------------------------- settings
-const DEF = { density: isMobile ? 7000 : 12000, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false };
+const DEF = { density: isMobile ? 7000 : 12000, size: 1, speed: 1, sens: 1.2, glow: 1, vol: 0.7, music: 0.4, gmus: 0.6, palette: 0, shape: 0, facing: 'user', mix: false, space: 0.85, magic: 0.85, sparks: 0.8, mcol: 0, shake: true, bloom: 0.55, hand: 'both', cvd: false };
 let S = { ...DEF };
 let hadSaved = false;
 try { const raw = localStorage.getItem('kf-settings'); hadSaved = !!raw; Object.assign(S, JSON.parse(raw || '{}')); } catch (e) {}
 const LOOK = ['density', 'size', 'speed', 'glow', 'bloom', 'magic', 'sparks', 'space'];
+if (!S.mus2) { S.music = 0.4; S.mus2 = 1; }   // yeni ortam müziği bir kez açılır; sonra kullanıcı ne derse o
 for (const k of LOOK) S[k] = DEF[k];
 // people who ask their device for less motion start with no shake, no vibration and a softer flash
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1483,10 +1484,10 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v27`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v28`;
 }
 
-// ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
+// ---------------------------------------------------------------- ses v8: v40'taki ses düzeni geri getirildi — ana hatta sınırlayıcı, ses bütçesi, daha dolgun vuruş ve kılıç tınıları
 const snd = { ctx: null, bus: null, fxBus: null, fxWet: null, musBus: null, musWet: null, revIn: null, nb: null, air: null, airF: null, hv: 0, px: 0, py: 0, lastTick: 0, last: {}, lastAny: 0, chg: null, ready: false, musT: 0, musI: 4, musN: 0, warnT: 0, hitT: 0, prevT: 0 };
 function noiseBuf(c, sec) { const n = c.sampleRate * sec | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
 function impulse(c, sec, dec) {
@@ -1498,7 +1499,11 @@ function buildAudio(c) {
   snd.ctx = c;
   const comp = c.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.3;
-  comp.connect(c.destination);
+  // master: gentle glue compressor, then a brick-wall limiter so stacked spells never clip, then a soft top cut so noise never hisses
+  const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+  const shelf = c.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 7500; shelf.gain.value = -4;
+  const warm = c.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 140; warm.gain.value = 2;
+  comp.connect(lim); lim.connect(shelf); shelf.connect(warm); warm.connect(c.destination);
   const G = v => { const g = c.createGain(); g.gain.value = v; return g; };
   snd.bus = G(1); snd.bus.connect(comp);
   snd.revIn = G(1);
@@ -1513,7 +1518,10 @@ function buildAudio(c) {
   const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 350;
   snd.airF = c.createBiquadFilter(); snd.airF.type = 'bandpass'; snd.airF.frequency.value = 900; snd.airF.Q.value = 0.9;
   snd.air = G(0);
-  n1.connect(hp); hp.connect(snd.airF); snd.airF.connect(snd.air); snd.air.connect(snd.fxBus); n1.start();
+  // the swarm flutters: a fast wobble on the air layer, like many blades cutting the air at once
+  const flut = G(1), lfo = c.createOscillator(), lfoG = G(0.35); lfo.frequency.value = 13; lfo.connect(lfoG); lfoG.connect(flut.gain); lfo.start();
+  n1.connect(hp); hp.connect(snd.airF); snd.airF.connect(flut); flut.connect(snd.air); snd.air.connect(snd.fxBus); n1.start();
+  snd.voices = [];
 }
 function audioUnlock() {
   if (!(S.vol > 0 || S.music > 0)) return;
@@ -1521,10 +1529,14 @@ function audioUnlock() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { buildAudio(new AC()); } catch (e) { console.warn('audio', e); snd.ctx = null; return; }
   }
+  setAudioSession();
   if (snd.ctx.state !== 'running' && !document.hidden) { const p = snd.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+  if (!snd.primed) { snd.primed = true; try { const b = snd.ctx.createBuffer(1, 1, snd.ctx.sampleRate), s = snd.ctx.createBufferSource(); s.buffer = b; s.connect(snd.ctx.destination); s.start(0); } catch (e) {} }
 }
-function sndOK() { return !!(snd.ctx && snd.ctx.state === 'running' && S.vol > 0); }
-function musOK() { return !!(snd.ctx && snd.ctx.state === 'running' && S.music > 0); }
+// iPhone plays web sound as 'ambient', so the silent switch mutes the game; 'playback' plays anyway (and pauses other music)
+function setAudioSession() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
+function sndOK() { return !!(snd.ctx && (window.__sndForce || snd.ctx.state === 'running') && S.vol > 0); }
+function musOK() { return !!(snd.ctx && (window.__sndForce || snd.ctx.state === 'running') && S.music > 0); }
 function setVolume(v) {
   if (snd.fxBus) { const t = snd.ctx.currentTime; snd.fxBus.gain.setTargetAtTime(v, t, 0.05); snd.fxWet.gain.setTargetAtTime(v, t, 0.05); }
   if (!(v > 0)) chargeStop();
@@ -1537,6 +1549,12 @@ function setMusic(v) {
 let sndAt = null; // world x of the spell that makes the next sounds, or null for the hand
 function outNode(amp, wet = 0.25, mus = false) {
   const c = snd.ctx, g = c.createGain(); g.gain.value = amp;
+  // voice budget: when many effects pile up, the quietest new ones are dropped instead of turning into mush
+  if (!mus && snd.voices) {
+    const now = c.currentTime; while (snd.voices.length && now - snd.voices[0] > 0.9) snd.voices.shift();
+    if (snd.voices.length > 26 && amp < 0.25) return g; // not connected: silent
+    snd.voices.push(now);
+  }
   let o = g;
   if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, (sndAt !== null ? sndAt : ctl.cx) / (halfW || 1) * (sndAt !== null ? 0.8 : 0.6) + (Math.random() - 0.5) * 0.2)); g.connect(p); o = p; }
   o.connect(mus ? snd.musBus : snd.fxBus);
@@ -1544,7 +1562,7 @@ function outNode(amp, wet = 0.25, mus = false) {
   return g;
 }
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a + 0.01, d)); }
-function noiseSrc(t, dur, rate = 1) { const s = snd.ctx.createBufferSource(); s.buffer = snd.nb; s.playbackRate.value = rate; s.start(t, Math.random() * 1.5, dur + 0.05); return s; }
+function noiseSrc(t, dur, rate = 1) { const s = snd.ctx.createBufferSource(); s.buffer = snd.nb; s.playbackRate.value = rate * (0.92 + Math.random() * 0.16); s.start(t, Math.random() * 1.5, dur + 0.05); return s; }
 const NOTE = s => Math.pow(2, s / 12);
 // air rushing past: noise through a sweeping band-pass
 function whoosh(amp = 0.5, dur = 0.6, f0 = 2600, f1 = 280, delay = 0) {
@@ -1558,12 +1576,13 @@ function whoosh(amp = 0.5, dur = 0.6, f0 = 2600, f1 = 280, delay = 0) {
 // fire crackle: many tiny sparks; accel < 0 gathers them toward the end, accel > 0 toward the start
 function crackle(amp = 0.15, dur = 0.5, n = 30, accel = 0, delay = 0) {
   if (!sndOK()) return;
-  const c = snd.ctx, t0 = c.currentTime + delay, out = outNode(amp, 0.3);
+  const c = snd.ctx, t0 = c.currentTime + delay, o0 = outNode(amp, 0.3);
+  const out = c.createBiquadFilter(); out.type = 'lowpass'; out.frequency.value = 4200; out.Q.value = 0.5; out.connect(o0);
   n = Math.min(n, 80);
   for (let k = 0; k < n; k++) {
     let u = Math.random(); if (accel > 0) u = Math.pow(u, 1 + accel); else if (accel < 0) u = 1 - Math.pow(u, 1 - accel);
     const t = t0 + u * dur, s = noiseSrc(t, 0.03), bp = c.createBiquadFilter(), g = c.createGain();
-    bp.type = 'bandpass'; bp.frequency.value = 1600 + Math.random() * 5400; bp.Q.value = 2;
+    bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 3200; bp.Q.value = 1.4;
     const a = 0.3 + Math.random() * 0.7, d = 0.006 + Math.random() * 0.02;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.0015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     s.connect(bp); bp.connect(g); g.connect(out);
@@ -1579,6 +1598,20 @@ function boom(amp = 0.6, f0 = 95) {
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(120, t + 0.4);
   const g2 = c.createGain(); env(g2, t, 0.005, 0.8, 0.45);
   const s = noiseSrc(t, 0.5); s.connect(lp); lp.connect(g2); g2.connect(out);
+  // a short click on top and a deep sub below give every hit a clear start and weight
+  const ck = c.createBiquadFilter(); ck.type = 'highpass'; ck.frequency.value = 2500; const g3 = c.createGain(); env(g3, t, 0.001, 0.5, 0.03);
+  const s2 = noiseSrc(t, 0.05); s2.connect(ck); ck.connect(g3); g3.connect(out);
+  const sub = c.createOscillator(), g4 = c.createGain(); sub.type = 'sine'; sub.frequency.setValueAtTime(58, t); sub.frequency.exponentialRampToValueAtTime(36, t + 0.35);
+  env(g4, t, 0.008, 0.7, 0.4); sub.connect(g4); g4.connect(out); sub.start(t); sub.stop(t + 0.45);
+}
+// a flock of blades: a few quick metallic tings, slightly apart, never the same twice
+function blades(amp = 0.12, n = 4) {
+  if (!sndOK()) return;
+  const c = snd.ctx;
+  for (let k = 0; k < n; k++) {
+    const t = c.currentTime + k * (0.03 + Math.random() * 0.05), f = 1900 + Math.random() * 1500, out = outNode(amp * (1 - k * 0.15), 0.45);
+    [1, 2.76, 4.1].forEach((r, q) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f * r; env(g, t, 0.002, 0.5 / (1 + q * 1.6), 0.35 / (1 + q)); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4); });
+  }
 }
 // slow soft chord that fades in and out
 function swell(freqs, amp = 0.2, dur = 1.6, mus = false, delay = 0) {
@@ -1609,10 +1642,10 @@ function choir(freqs, amp = 0.25, dur = 2.4) {
 // bell, used for the game and the optional ambient music only
 function bell(f, amp = 0.2, dur = 1.6, delay = 0, mus = false) {
   if (!(mus ? musOK() : sndOK())) return;
-  const c = snd.ctx, t = c.currentTime + delay, out = outNode(amp, mus ? 0.75 : 0.35, mus);
+  const c = snd.ctx, t = c.currentTime + delay, out = outNode(amp, mus ? 0.75 : 0.35, mus), jit = mus ? 1 : 1 + (Math.random() - 0.5) * 0.06;
   [1, 2, 3.01, 4.2].forEach((r, k) => {
     const o = c.createOscillator(), g = c.createGain(), d = dur / (1 + k * 0.6);
-    o.type = 'sine'; o.frequency.value = f * r; env(g, t, 0.012, 0.6 / (1 + k * 1.3), d);
+    o.type = 'sine'; o.frequency.value = f * r * jit; env(g, t, 0.012, 0.6 / (1 + k * 1.3), d);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
   });
 }
@@ -1622,12 +1655,12 @@ function chime(n = 0, amp = 0.3) { bell(440 * NOTE(PENT[Math.max(0, Math.min(n, 
 function glass(amp = 0.25, base = 1800) {
   if (!sndOK()) return;
   const c = snd.ctx, t = c.currentTime, out = outNode(amp, 0.35);
-  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-  const g = c.createGain(); env(g, t, 0.003, 0.7, 0.18);
+  const hp = c.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2600; hp.Q.value = 0.8;
+  const g = c.createGain(); env(g, t, 0.003, 0.35, 0.14);
   const s = noiseSrc(t, 0.2, 1.4); s.connect(hp); hp.connect(g); g.connect(out);
   for (let k = 0; k < 5; k++) {
     const o = c.createOscillator(), gg = c.createGain(), st = t + Math.random() * 0.06, d = 0.12 + Math.random() * 0.3;
-    o.frequency.value = base * (1 + Math.random() * 2.2); env(gg, st, 0.002, 0.22, d);
+    o.frequency.value = base * (0.8 + Math.random() * 1.4); env(gg, st, 0.002, 0.24, d);
     o.connect(gg); gg.connect(out); o.start(st); o.stop(st + d + 0.05);
   }
 }
@@ -1644,7 +1677,7 @@ function whirr(amp = 0.3, dur = 0.8) {
 // energy beam switching on
 function zap(amp = 0.2) {
   if (!sndOK()) return;
-  const c = snd.ctx, t = c.currentTime, out = outNode(amp, 0.3);
+  const c = snd.ctx, t = c.currentTime, out = outNode(amp * 2.2, 0.3);
   const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
   o.type = 'sawtooth'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.18); o.frequency.exponentialRampToValueAtTime(660, t + 0.5);
   lp.type = 'lowpass'; lp.frequency.setValueAtTime(600, t); lp.frequency.exponentialRampToValueAtTime(2600, t + 0.2); lp.frequency.exponentialRampToValueAtTime(500, t + 0.6);
@@ -1654,10 +1687,10 @@ function zap(amp = 0.2) {
 function rainfall(amp = 0.3, dur = 1.4) {
   if (!sndOK()) return;
   const c = snd.ctx, t = c.currentTime, out = outNode(amp, 0.35);
-  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.6; bp.frequency.setValueAtTime(5200, t); bp.frequency.exponentialRampToValueAtTime(2600, t + dur);
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7; bp.frequency.setValueAtTime(2400, t); bp.frequency.exponentialRampToValueAtTime(1100, t + dur);
   const g = c.createGain(); env(g, t, dur * 0.35, 0.8, dur);
   const s = noiseSrc(t, dur, 0.9); s.connect(bp); bp.connect(g); g.connect(out);
-  crackle(amp * 0.5, dur * 0.9, 36, 0, 0.1);
+  crackle(amp * 0.35, dur * 0.9, 24, 0, 0.1);
 }
 // fist: energy gathers in a rising band of noise while you hold it
 function chargeStart() {
@@ -1690,8 +1723,8 @@ function soundForMode(k, prev) {
   switch (k) {
     case 'shield': whoosh(0.3, 0.5, 280, 1500); crackle(0.16, 0.6, 34, 1.5); swell([146.83, 220], 0.08, 1.1); break;
     case 'sigil': choir([146.83, 220, 293.66, 440], 0.3, 2.6); crackle(0.13, 1.4, 50, -0.5); whoosh(0.28, 1.0, 300, 2200); break;
-    case 'point': whoosh(0.28, 0.35, 1400, 4200); break;
-    case 'sword': whirr(0.3, 0.8); break;
+    case 'point': break; // pointing, dragging and drawing runes stay silent
+    case 'sword': whirr(0.3, 0.8); blades(0.1, 5); break;
     case 'rain': rainfall(0.32, 1.5); break;
     case 'wall': boom(0.2, 120); whoosh(0.28, 0.45, 700, 2600); crackle(0.12, 0.4, 24, 1); break;
     case 'wings': whoosh(0.36, 0.32, 450, 1500); whoosh(0.3, 0.32, 450, 1500, 0.3); break;
@@ -1699,7 +1732,7 @@ function soundForMode(k, prev) {
     case 'beam': zap(0.18); crackle(0.12, 0.6, 28, 1); break;
     case 'fist': boom(0.2, 140); break;
     case 'palm': swell([220, 329.63], 0.06, 0.9); whoosh(0.2, 0.6, 500, 1800); break;
-    case 'two': whoosh(0.2, 0.5, 600, 2000); break;
+    case 'two': whoosh(0.2, 0.5, 600, 2000); blades(0.06, 3); break;
   }
 }
 function portalSound() { crackle(0.2, 1.2, 70, -1); whoosh(0.38, 1.1, 200, 2400); swell([293.66, 440], 0.08, 1.6); }
@@ -1709,16 +1742,46 @@ function lifeSound() { gmDuck(0.8); boom(0.7, 55); swell([110, 116.54], 0.12, 1.
 function bossSound() { gmDuck(0.8); boom(0.8, 45); swell([73.42, 110, 146.83], 0.16, 2.4); choir([110, 164.81], 0.18, 2.2); }
 function powerSound() { [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => bell(f, 0.09, 0.9, k * 0.06)); crackle(0.1, 0.4, 16, 1); }
 function superSound() { gmDuck(0.9); choir([146.83, 220, 293.66, 440, 587.33], 0.32, 2.8); boom(0.7, 60); crackle(0.22, 1.2, 70, 2); whoosh(0.6, 1.4, 200, 3000); }
-function boltSound() { whoosh(0.2, 0.45, 260, 1300); crackle(0.06, 0.2, 8, 1); }
+function boltSound() { whoosh(0.42, 0.45, 260, 1300); boom(0.1, 160); crackle(0.08, 0.2, 8, 1); }
 function overSound() { [587.33, 440, 349.23, 293.66].forEach((f, k) => bell(f, 0.12, 1.6, k * 0.22)); }
-// optional ambient music: slow bells and a soft low chord now and then, never a held drone
-const MUS = [146.83, 174.61, 196, 220, 261.63, 293.66, 349.23, 392, 440, 523.25];
+// Ortam müziği: çan değil. Hicaz makamında, nefesli bir ses (ney gibi) uzun ve seyrek
+// cümleler söylüyor, altında ağır bir uğultu yavaşça gelip gidiyor. Hiçbir ses sabit durmuyor,
+// böylece uzun oynayışta yormuyor ve oyunun kendi efektlerinin önüne geçmiyor.
+function ney(f, amp = 0.16, dur = 2.6, delay = 0) {
+  if (!musOK()) return;
+  const c = snd.ctx, t = c.currentTime + delay, out = outNode(amp, 0.8, true);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(4000, f * 6); lp.Q.value = 0.7; lp.connect(out);
+  const g = c.createGain(); g.connect(lp);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.8, t + 0.38);          // nefesle başlar, hiç tıklamaz
+  g.gain.setTargetAtTime(0.0001, t + dur * 0.5, dur * 0.3);
+  const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g);
+  const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'triangle'; o2.frequency.value = f; g2.gain.value = 0.22; o2.connect(g2); g2.connect(g);
+  const lfo = c.createOscillator(), lg = c.createGain();        // hafif, insani bir titreşim
+  lfo.frequency.value = 4.4 + Math.random() * 1.4; lg.gain.value = f * 0.0045;
+  lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+  const nz = noiseSrc(t, dur + 0.4), nf = c.createBiquadFilter(), ng = c.createGain();
+  nf.type = 'bandpass'; nf.frequency.value = f * 2.4; nf.Q.value = 1.1; ng.gain.value = 0.045;
+  nz.connect(nf); nf.connect(ng); ng.connect(g);                // üflemenin nefesi
+  o.start(t); o2.start(t); lfo.start(t);
+  const end = t + dur + 0.8; o.stop(end); o2.stop(end); lfo.stop(end);
+}
+// hicaz: ikinci derece pes, üçüncü derece tiz — büyü hissini veren aralık bu
+const HICAZ = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19];
+const MROOT = 146.83;
 function musicTick() {
   const c = snd.ctx; if (c.currentTime < snd.musT) return;
-  snd.musI = Math.max(0, Math.min(MUS.length - 1, snd.musI + [-2, -1, -1, 1, 1, 2, 0][Math.random() * 7 | 0]));
-  bell(MUS[snd.musI], 0.14, 3.2, 0, true);
-  if (snd.musN++ % 4 === 0) swell([MUS[snd.musI % 5] / 2, MUS[(snd.musI + 2) % 5] / 2], 0.16, 6, true);
-  snd.musT = c.currentTime + 1.3 + Math.random() * 1.8;
+  snd.musI = Math.max(0, Math.min(HICAZ.length - 1, snd.musI + [-2, -1, -1, -1, 1, 1, 1, 2, 0, 3, -3][Math.random() * 11 | 0]));
+  const f = MROOT * NOTE(HICAZ[snd.musI]), dur = 2 + Math.random() * 1.6;
+  ney(f, 0.17, dur);
+  if (Math.random() < 0.45) {                                   // cümleyi kapatan kısa ikinci nota
+    const j = Math.max(0, Math.min(HICAZ.length - 1, snd.musI + (Math.random() < 0.5 ? -1 : 1)));
+    ney(MROOT * NOTE(HICAZ[j]), 0.12, dur * 0.6, dur * 0.52);
+  }
+  if (snd.musN % 4 === 0) swell([MROOT / 2, MROOT / 2 * NOTE(7)], 0.13, 9, true);
+  if (snd.musN % 7 === 3) bell(f * 2, 0.05, 2.2, 0.4, true);    // ara sıra tek bir ışıltı
+  snd.musN++;
+  snd.musT = c.currentTime + dur * 0.8 + 1 + Math.random() * 2.2;
 }
 function audioTick(dt, now) {
   if (!snd.ctx) return;
@@ -1730,7 +1793,7 @@ function audioTick(dt, now) {
   gmusTick();
   if (!sndOK()) { if (snd.air) snd.air.gain.setTargetAtTime(0, snd.ctx.currentTime, 0.1); return; }
   const t = snd.ctx.currentTime, x = Math.max(0, Math.min(1, (snd.hv - 2) / 10));
-  snd.air.gain.setTargetAtTime(0.28 * Math.pow(x, 1.4), t, 0.08);
+  snd.air.gain.setTargetAtTime(0, t, 0.08); // no hiss from moving the hand or dragging
   snd.airF.frequency.setTargetAtTime(600 + 2600 * x, t, 0.08);
   if (snd.chg) {
     const ch = ctl.charge;
@@ -3808,7 +3871,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v27 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v28 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
@@ -3916,6 +3979,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     get detRate() { return detRate; }, get detTook() { return detTook; }, get hw() { return hw; }, get hwReady() { return hwReady; }, predictHands,
     get modelHands() { return modelHands; }, get modelSeen() { return modelSeen; }, get detErr() { return detErr; },
     get srcMode() { return srcMode; }, get frameVar() { return frameVar; }, variance, modelSrc,
+    snd, buildAudio, musicTick, ney, bell, boom, whoosh, crackle, blades, swell, superSound, outNode,
     get modeKey() { return modeKey; }, get landmarker() { return landmarker; }, get sheetOpen() { return sheetOpen; },
     closeSheets, gameToggle, gameStart, bloomOn, save, msg, setShape };
   for (const k in live) { const d = Object.getOwnPropertyDescriptor(live, k); try { Object.defineProperty(window, k, d.get ? { get: d.get, configurable: true } : { value: d.value, writable: true, configurable: true }); } catch (e) {} }

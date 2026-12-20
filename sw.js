@@ -1,6 +1,6 @@
 // TAARRUZ service worker: the game opens offline after the first visit, and this also clears
 // whatever an older version of the app left cached on the device.
-const V = 'taarruz-r27';
+const V = 'taarruz-r28';
 const SHELL = ['./', './index.html', './style.css', './app.js', './hand-worker.js', './logo.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lib/three.module.min.js'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|storage\.googleapis\.com)\//;
 // Oyun açıkken devralmıyoruz (skipWaiting yok): yeni sürüm bir sonraki açılışta geçerli olur,
