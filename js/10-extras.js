@@ -218,7 +218,7 @@ function diagText() {
     'sürüm: ' + VERSION + ' · ' + navigator.userAgent,
     'ekran: ' + W + '×' + H + ' · piksel oranı ' + (devicePixelRatio || 1) + ' · çizim ×' + pr.toFixed(2) + ' · ' + (renderer ? '3D ' + selfTest : 'sade mod'),
     'kare: ' + Math.round(perf.fps) + ' fps · yavaş kare ' + Math.round(perf.p90) + ' ms · ekran ' + perf.refresh + ' Hz · ' + count + ' parçacık · ışıma ' + (bloomOn() ? 'açık' : 'kapalı'),
-    'el: ' + (camOn ? 'açık' : 'kapalı') + ' · motor ' + (HT.del || '-') + (HT.want === 1 ? ' · tek el' : '') + (HT.small ? ' · küçük kamera' : '') + ' · kare başı ' + Math.round(HT.ms) + ' ms · açılış ' + (HT.initMs / 1000).toFixed(1) + ' sn · eller ' + nHands + ' · öğretilen ' + TEACH.n,
+    'el: ' + (camOn ? 'açık' : 'kapalı') + ' · motor ' + (HT.del || '-') + (HW.ready ? ' · ayrı iş parçacığı' : HW.dead ? ' · ana iş parçacığı' : '') + (HT.want === 1 ? ' · tek el' : '') + (HT.small ? ' · küçük kamera' : '') + ' · kare başı ' + Math.round(HT.ms) + ' ms · açılış ' + (HT.initMs / 1000).toFixed(1) + ' sn · eller ' + nHands + ' · öğretilen ' + TEACH.n,
     'ses: ' + st + ' · oturum ' + as + ' · efekt ' + S.vol + ' · müzik ' + S.music + ' · oyun müziği ' + S.gmus,
     'el ayarı: eller ' + S.hand + ' · hassasiyet ' + S.sens + ' · halkalar ' + S.magic + ' · hayalet ' + S.ghost,
     'ayar: akıcılık ' + S.flow + ' · yoğunluk ' + S.density + ' · boy ' + S.size + ' · parlaklık ' + S.glow + ' · hassasiyet ' + S.sens,

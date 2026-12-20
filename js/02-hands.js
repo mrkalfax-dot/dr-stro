@@ -233,6 +233,37 @@ async function loadVision() {
 // GPU is tried first unless it was slow to start last time on this device or the address says ?delegate=cpu;
 // the landmarker gets its own canvas (needed on some iPhones) and is rebuilt if that canvas loses its GPU context
 const HT = { del: '', initMs: 0, ms: 0, errs: 0, lost: false, slowN: 0, rebuilding: false };
+// Hand reading beside the page instead of inside it. Everything here is written so that any failure
+// ends up back on the page's own thread rather than leaving the player with no hand at all.
+const HW = { w: null, ready: false, busy: false, seq: 0, sentAt: 0, dead: false, tried: false };
+function wantHands() { return S.hand === 'one' ? 1 : 2; }
+function workerStart() {
+  if (HW.tried || HW.dead || window.__testVision || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !self.createImageBitmap) return;
+  HW.tried = true;
+  let w;
+  try { w = new Worker('js/worker-hands.js', { type: 'module' }); } catch (e) { HW.dead = true; return; }
+  HW.w = w;
+  const giveUp = setTimeout(() => { if (!HW.ready) workerDrop('açılmadı'); }, 12000);
+  w.onerror = () => workerDrop('hata');
+  w.onmessage = ev => {
+    const m = ev.data;
+    if (m.type === 'ready') { clearTimeout(giveUp); HW.ready = true; HW.busy = false; HT.del = m.delegate; if (m.initMs) HT.initMs = m.initMs; HT.n = 0; HT.ms = 0; prepShow(false); }
+    else if (m.type === 'res') {
+      HW.busy = false;
+      const ms = performance.now() - HW.sentAt; HT.ms = HT.n ? HT.ms + (ms - HT.ms) * 0.15 : ms; HT.n++; HT.errs = 0;
+      afterResult(m, performance.now());
+    } else if (m.type === 'error') { if (++HT.errs >= 3) workerDrop('hata'); HW.busy = false; }
+  };
+  const M = lsGet('kf-delms', {});
+  const delegate = (M.gpuFail || 0) >= 2 ? 'CPU' : !M.GPU ? 'GPU' : !M.CPU ? (M.GPU < 40 ? 'GPU' : 'CPU') : M.GPU <= M.CPU ? 'GPU' : 'CPU';
+  w.postMessage({ cmd: 'init', bases: window.__mpBases || MP_URLS, model: MODEL_URL, numHands: HT.want = wantHands(), delegate });
+}
+function workerDrop(why) {
+  if (HW.w) { try { HW.w.terminate(); } catch (e) {} }
+  HW.w = null; HW.ready = false; HW.busy = false; HW.dead = true;
+  console.warn('hand worker dropped:', why);
+  if (camOn && !landmarker) initHands().catch(e => console.error(e));   // carry on, on this thread
+}
 async function initHands(force) {
   // tools/hand-test.py feeds synthetic landmarks through this, so gestures and tracking can be tested without the camera model
   if (window.__testVision) { landmarker = window.__testVision(); HT.del = 'TEST'; HT.errs = 0; HT.lost = false; HT.n = 0; HT.ms = 0; return; }
@@ -255,7 +286,12 @@ async function initHands(force) {
   try { localStorage.removeItem('kf-del'); } catch (e) {}
   HT.errs = 0; HT.lost = false; HT.slowN = 0; HT.n = 0; HT.ms = 0;
 }
+function retargetHands(why) {
+  if (HW.ready && HW.w) { HT.want = wantHands(); HW.busy = false; HW.w.postMessage({ cmd: 'rebuild', model: MODEL_URL, numHands: HT.want, delegate: HT.del || 'GPU' }); if (why) msg(why, false, 2400); return true; }
+  return false;
+}
 async function rebuildHands(d, why) {
+  if (!d && retargetHands(why)) return;
   if (HT.rebuilding) return; HT.rebuilding = true;
   try { if (landmarker) landmarker.close(); } catch (e) {}
   landmarker = null;
@@ -265,8 +301,24 @@ async function rebuildHands(d, why) {
 }
 
 function detect(now) {
-  if (!camOn || !landmarker || video.readyState < 2) return;
-  if (video.currentTime === lastVideoTime) return;
+  if (!camOn || video.readyState < 2) return;
+  if (HW.ready) {
+    // beside the page: a new frame goes as soon as the last answer is back, so the hand is read
+    // as fast as the phone can manage without ever holding up the picture
+    if (HW.busy) { if (now - HW.sentAt > 4000) workerDrop('yanıt yok'); return; }
+    if (now - lastDetect < 22 || video.currentTime === lastVideoTime) return;
+    lastVideoTime = video.currentTime; lastDetect = now; HW.busy = true; HW.sentAt = performance.now();
+    PRED = Math.min(0.08, Math.max(0.025, HT.ms * 0.0006));
+    const vw = video.videoWidth || 320, vh = video.videoHeight || 240, tw = isMobile ? 288 : 384;
+    const o = vw > tw ? { resizeWidth: tw, resizeHeight: Math.round(vh * tw / vw), resizeQuality: 'low' } : undefined;
+    const send = bm => { if (!HW.w) { bm.close(); return; } HW.bmFail = 0; HW.w.postMessage({ cmd: 'frame', bitmap: bm, ts: HW.seq += 33, seq: HW.seq }, [bm]); };
+    createImageBitmap(video, o)
+      .catch(() => createImageBitmap(video))      // some browsers refuse the resize options
+      .then(send)
+      .catch(() => { HW.busy = false; if ((HW.bmFail = (HW.bmFail || 0) + 1) > 5) workerDrop('kare alınamadı'); });
+    return;
+  }
+  if (!landmarker || video.currentTime === lastVideoTime) return;
   // never let tracking eat the frame: a slow engine is asked less often, the filters' look-ahead covers the gap
   const seeking = !nHands && now - (HT.sawT || 0) > 1500;
   const share = HT.ms > 28 ? 3.6 : 2.2;   // a slow engine gets about a quarter of the time, not half
@@ -286,12 +338,7 @@ function detect(now) {
       if (!M[other] && !(other === 'GPU' && (M.gpuFail || 0) >= 2) && HT.ms > 18) { rebuildHands(other, 'El takibi bu telefonda daha hızlı mı diye diğer motor deneniyor…'); return; }
       if (M[other] && M[other] < HT.ms * 0.8) { rebuildHands(other, 'El takibi daha hızlı motora geçti.'); return; }
     }
-    processLandmarks(res, now);
-    if (HT.ms > 34) slowTracking(now); else HT.slowN = 0;
-    if (nHands) { HT.sawT = now;
-      if (S.magic < 0.02 && now - (HT.blindT || 0) > 45000) { HT.blindT = now; msg('Elini görüyorum ama "Büyü halkaları" ayarı kapalı: kalkan, mühür ve mandala çizilmiyor. Ayar > Büyü bölümünden aç.', false, 8000); } } else if (HT.sawT === undefined) HT.sawT = now;
-    else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
-      msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
+    afterResult(res, now);
   } catch (e) { console.warn(e); if (++HT.errs >= 3) { HT.errs = 0; rebuildHands('', 'El algılama yeniden başlatıldı.'); } }
 }
 // Tracking that keeps getting slower is usually the phone warming up: the graphics engine degrades
@@ -316,6 +363,16 @@ function slowTracking(now) {
   // 3. only now ask: looking for one hand skips the costly search the model runs while a hand is missing
   if (HT.want === 2 && now - (HT.tipT || 0) > 180000) { HT.tipT = now;
     msg('El takibi bu telefonda ağır çalışıyor. Ayar > El ve ekran > "Eller" düğmesinden "tek"i seçersen oyun belirgin akıcılaşır.', false, 8000); }
+}
+function afterResult(res, now) {
+  processLandmarks(res, now);
+  if (HT.ms > 34 && !HW.ready) slowTracking(now); else HT.slowN = 0;
+  if (nHands) {
+    HT.sawT = now;
+    if (S.magic < 0.02 && now - (HT.blindT || 0) > 45000) { HT.blindT = now; msg('Elini görüyorum ama "Büyü halkaları" ayarı kapalı: kalkan, mühür ve mandala çizilmiyor. Ayar > Büyü bölümünden aç.', false, 8000); }
+  } else if (HT.sawT === undefined) HT.sawT = now;
+  else if (now - HT.sawT > 9000 && now - (HT.hintT || 0) > 30000) { HT.hintT = now;
+    msg('Elini göremiyorum. Avuç içini kameraya dönük tut, kolunu uzat, oda aydınlık olsun. Kamera açık ve ' + HT.del + ' motoru çalışıyor.', false, 8000); }
 }
 function prepShow(on) {
   let el = $('#prep');
@@ -353,7 +410,9 @@ async function startCamera() {
   await new Promise(r => video.readyState >= 2 ? r() : video.addEventListener('loadeddata', r, { once: true }));
   updateVideoScale();
   camOn = true; $('#bCam').classList.add('on'); document.body.classList.add('cam');
-  if (!landmarker) {
+  workerStart();
+  if (HW.w && !HW.ready) prepShow(true);          // it loads beside us; the ring comes down when it is up
+  else if (!landmarker) {
     prepShow(true);
     try { await initHands(); }
     catch (e) { console.error(e); prepShow(false); stopCamera(); msg('El algılama yüklenemedi. İnternet bağlantını kontrol et. Dokunarak oynayabilirsin.', true, 7000); return false; }

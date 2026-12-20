@@ -13,3 +13,4 @@ Kamera görüntüsü cihazdan çıkmaz ve ekranda gösterilmez.
 - Ayar → Tanı raporunu kopyala: telefondaki kare hızı, el takibi süresi, ses durumu ve hataları tek mesajda verir.
 - `python3 tools/hand-test.py` el takibini sahte el noktalarıyla sürer (kamera modeli gerekmez): kalkan, yumruk ve işaret parmağının okunduğunu, kılıçların eli aynalı biçimde izlediğini ve küçük bir el hareketinin ekran dışına taşmadığını telefon ve bilgisayar boyutlarında kontrol eder.
 - `python3 tools/audit.py` her ayarı ve her düğmeyi tek tek çalıştırır: 13 kaydırıcının ayarı değiştirip kaydettiğini, 20 düğmenin iş yaptığını, dört panelin açıldığını, varsayılana dönüşü, ayarların yeniden yüklemede kalmasını, klavye kontrollerini ve ekranda gerçekten bir şey çizildiğini kontrol eder.
+- El takibi `js/worker-hands.js` içinde, sayfadan ayrı bir iş parçacığında çalışır; başarısız olursa sayfanın kendi iş parçacığına döner. `tools/fake-vision/` bu yolu modelsiz test etmek içindir.
