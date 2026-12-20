@@ -22,6 +22,8 @@ const DEF = { density: isMobile ? 7000 : 12000, size: 1, speed: 1, sens: 1.2, gl
 let S = { ...DEF };
 let hadSaved = false;
 try { const raw = localStorage.getItem('kf-settings'); hadSaved = !!raw; Object.assign(S, JSON.parse(raw || '{}')); } catch (e) {}
+const LOOK = ['density', 'size', 'speed', 'glow', 'bloom', 'magic', 'sparks', 'space'];
+for (const k of LOOK) S[k] = DEF[k];
 // people who ask their device for less motion start with no shake, no vibration and a softer flash
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 // v7: the camera image is never shown and only the front camera is used
@@ -1392,7 +1394,7 @@ function render() {
     aD.clearUpdateRanges(); aD.addUpdateRange(0, count * 3); aD.needsUpdate = true;
     mat.uniforms.uLen.value = 0.2 * S.size * worldScale;
     mat.uniforms.uPx.value = (2 * Math.tan(FOV / 2 * Math.PI / 180)) / (H * pr);
-    mat.uniforms.uGain.value = Math.pow(S.glow, 1.35) * Math.max(0.65, Math.min(1.35, Math.sqrt(7000 / count)));
+    mat.uniforms.uGain.value = Math.pow(S.glow, 1.35);
     const u = bg.mat.uniforms;
     par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
     u.uTime.value = time; u.uRes.value.set(W * pr, H * pr); u.uSpace.value = S.space; u.uPar.value.set(par.x, par.y); mat.uniforms.uTime.value = time;
@@ -1481,7 +1483,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v26`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod' + (mode2D ? ' (' + mode2D + ')' : '')}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · okuma ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında · model ${modelHands} el · kullanılan ${nHands} el · ayar ${S.hand} · kaynak ${srcMode} ${frameVar < 0 ? '?' : frameVar.toFixed(0)}${frameVar >= 0 && frameVar < 1.5 ? ' GÖRÜNTÜ BOŞ' : ''}${detErr ? ' · HATA ' + detErr : ''}` : ''} · v27`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3778,7 +3780,7 @@ function buildUI() {
     });
     for (const ev of ['change', 'pointerup', 'pointercancel', 'touchend']) inp.addEventListener(ev, tuneOff);
   });
-  if (!renderer) $('#shSet [data-k=density] input').max = 3000;   // the filled part must be worked out from the final range
+
   syncSliders(); uiSync = syncSliders;
   toggleSync = () => markToggles();
   const markToggles = () => { $('#bMcol').textContent = S.mcol ? 'Büyü rengi: parçacıklarla aynı' : 'Büyü rengi: ateş turuncusu'; $('#bShake').textContent = S.shake ? 'Sarsıntı ve titreşim açık' : 'Sarsıntı ve titreşim kapalı'; $('#bShake').classList.toggle('on', !!S.shake);
@@ -3806,7 +3808,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v26 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v27 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;

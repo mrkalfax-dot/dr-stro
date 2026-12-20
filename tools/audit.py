@@ -79,21 +79,29 @@ async def main():
 
             # ---- a slider must ignore a plain touch and follow a drag, and every tab must fit
             await pg.evaluate("closeSheets(); document.querySelector('#bSet').click()"); await pg.wait_for_timeout(400)
-            await pg.evaluate("S.glow = 1.2; document.querySelector('#shSet [data-k=glow] input').value = 1.2")
-            box = await pg.locator('#shSet [data-k=glow] input').bounding_box()
+            await pg.evaluate("S.vol = 0.4; document.querySelector('#shSet [data-k=vol] input').value = 0.4")
+            box = await pg.locator('#shSet [data-k=vol] input').bounding_box()
             await pg.mouse.click(box['x'] + box['width'] - 12, box['y'] + box['height'] / 2); await pg.wait_for_timeout(250)
-            v1 = await pg.evaluate("S.glow")
-            check('touching a slider changes nothing', abs(v1 - 1.2) < 1e-6, v1)
+            v1 = await pg.evaluate("S.vol")
+            check('touching a slider changes nothing', abs(v1 - 0.4) < 1e-6, v1)
             await pg.mouse.move(box['x'] + 40, box['y'] + box['height'] / 2); await pg.mouse.down()
             await pg.mouse.move(box['x'] + 160, box['y'] + box['height'] / 2, steps=8); await pg.mouse.up()
             await pg.wait_for_timeout(250)
-            check('dragging a slider changes it', (await pg.evaluate("S.glow")) > v1 + 0.1)
+            check('dragging a slider changes it', (await pg.evaluate("S.vol")) > v1 + 0.1)
             tall = []
-            for t in ('stGor', 'stBuyu', 'stSes', 'stEl'):
+            for t in ('stSes', 'stEl'):
                 await pg.evaluate(f"document.querySelector('#shSet .tabs [data-t={t}]').click()"); await pg.wait_for_timeout(200)
                 r = await pg.evaluate("(() => { const s = document.querySelector('#shSet'); return [s.scrollHeight, s.clientHeight]; })()")
                 if r[0] > r[1] + 4: tall.append((t, r))
             check('every settings tab fits without scrolling', not tall, tall)
+            locked = await pg.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('kf-settings')||'{}');
+              d.density = 99; d.glow = 9; d.magic = 0; localStorage.setItem('kf-settings', JSON.stringify(d)); return 1; })()""")
+            await pg.reload(); await pg.wait_for_timeout(2500)
+            check('the locked look values ignore anything saved',
+                  await pg.evaluate("S.glow === 1 && S.magic === 0.85 && S.density > 1000"),
+                  await pg.evaluate("[S.density, S.glow, S.magic]"))
+            check('no look sliders are left in the settings',
+                  await pg.evaluate("!document.querySelector('#shSet [data-k=density],#shSet [data-k=glow],#shSet [data-k=magic],#shSet [data-k=space],#shSet [data-k=sparks],#shSet [data-k=bloom],#shSet [data-k=size],#shSet [data-k=speed]')"))
             await pg.evaluate("closeSheets()")
 
             # ---- every tab in every panel really shows its own content
@@ -119,10 +127,11 @@ async def main():
             check('reset restores every default', all(r), r)
 
             # ---- settings survive a reload
-            await pg.evaluate("S.glow = 1.75; S.size = 1.5; save()")
+            # look values are locked on purpose, so a reload is checked on the ones that do persist
+            await pg.evaluate("S.vol = 0.35; S.hand = 'one'; save()")
             await pg.reload(); await pg.wait_for_timeout(2500)
-            r = await pg.evaluate("[S.glow, S.size]")
-            check('settings survive a reload', abs(r[0] - 1.75) < 1e-6 and abs(r[1] - 1.5) < 1e-6, r)
+            r = await pg.evaluate("[S.vol, S.hand]")
+            check('settings survive a reload', abs(r[0] - 0.35) < 1e-6 and r[1] == 'one', r)
 
             # ---- keyboard controls all reach the game
             await pg.click('#goTouch'); await pg.wait_for_timeout(400)

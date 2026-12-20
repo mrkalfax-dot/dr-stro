@@ -48,12 +48,12 @@ async def main():
             await pg.evaluate("document.querySelector('#bBook').click()"); await pg.wait_for_timeout(200)
             check('help text in the book', await pg.evaluate("document.querySelectorAll('#shBook .help li').length > 10"))
             await pg.evaluate("document.querySelector('#bSet').click()"); await pg.wait_for_timeout(200)
-            for tab, sels in (('stBuyu', ['#bMcol']), ('stSes', []),
-                              ('stEl', ['#bShake', '#bCvd', '#bHand', '#bDiag'])):
+            for tab, sels in (('stSes', ['#bMcol', '#bCvd']),
+                              ('stEl', ['#bShake', '#bHand', '#bDiag'])):
                 await pg.evaluate(f"document.querySelector('#shSet .tabs [data-t={tab}]').click()"); await pg.wait_for_timeout(150)
                 for sel in sels:
                     await pg.evaluate(f"document.querySelector('{sel}').click()"); await pg.wait_for_timeout(100)
-            check('every settings tab opens', await pg.evaluate("document.querySelectorAll('#shSet > .tab').length") == 4)
+            check('every settings tab opens', await pg.evaluate("document.querySelectorAll('#shSet > .tab').length") == 2)
             await pg.evaluate("closeSheets()"); await pg.wait_for_timeout(200)
             # keyboard: every gesture stand-in, spell and rune
             for k in ['1', '2', '4', '5', '6', '7', '8', '9', 'g', ' ', '3', 'q', 'e', 'x', 'h', 'j', 'u', 'ArrowRight', 'ArrowLeft']:

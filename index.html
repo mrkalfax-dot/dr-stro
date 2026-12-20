@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3">
 <link rel="manifest" href="manifest.webmanifest?v=3">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <style>
 .introLogo{display:block;width:min(150px,34vw);height:auto;margin:0 auto 6px;filter:drop-shadow(0 0 18px rgba(60,255,140,.45));animation:logoIn 1.1s cubic-bezier(.2,.8,.2,1) both,logoGlow 3.2s ease-in-out 1.1s infinite alternate}
 @keyframes logoIn{from{opacity:0;transform:scale(.6) rotate(-30deg)}to{opacity:1;transform:none}}
@@ -74,25 +74,13 @@
 
 <section id="shSet" class="sheet">
   <header>Ayarlar</header>
-  <div class="tabs"><button class="on" data-t="stGor">Görüntü</button><button data-t="stBuyu">Büyü</button><button data-t="stSes">Ses</button><button data-t="stEl">El ve ekran</button></div>
-  <div id="stGor" class="tab on">
+  <div class="tabs"><button class="on" data-t="stSes">Ses</button><button data-t="stEl">El ve ekran</button></div>
+  <div id="stSes" class="tab on">
   <p class="hint">Çubukları parmağınla sürükle. Dokunmak değeri oynatmaz.</p>
-  <label class="set" data-k="density">Parçacık sayısı <b></b><input type="range" min="1500" max="16000" step="500"><i>Ekrandaki parçacık adedi. Telefon ısınır ya da takılırsa azalt.</i></label>
-  <label class="set" data-k="size">Parçacık boyu <b></b><input type="range" min="0.5" max="2.2" step="0.05"><i>Her parçacığın büyüklüğü.</i></label>
-  <label class="set" data-k="glow">Parlaklık <b></b><input type="range" min="0.4" max="2" step="0.05"><i>Parçacıkların ve ışık izlerinin parlaması.</i></label>
-  <label class="set" data-k="bloom">Işıma <b></b><input type="range" min="0" max="1" step="0.05"><i>Yalnızca en parlak parçacıkların etrafına yumuşak bir ışık hâlesi ekler. Akıcılık düşerse kendiliğinden kapanır. Sıfırda kapalıdır.</i></label>
-  <label class="set" data-k="speed">Akış hızı <b></b><input type="range" min="0.2" max="2.5" step="0.05"><i>Parçacıkların ne kadar hızlı hareket ettiği.</i></label>
-  </div>
-  <div id="stBuyu" class="tab">
-  <label class="set" data-k="magic">Büyü halkaları <b></b><input type="range" min="0" max="1" step="0.05"><i>Kalkan, mühür ve mandala çizgilerinin gücü. Sıfırda kapanır.</i></label>
-  <label class="set" data-k="sparks">Kıvılcımlar <b></b><input type="range" min="0" max="1" step="0.05"><i>Halkalardan ve parmak uçlarından saçılan ateş kıvılcımları.</i></label>
-  <label class="set" data-k="space">Uzay havası <b></b><input type="range" min="0" max="1" step="0.05"><i>Arka plandaki bulutsu ve yıldızların yoğunluğu.</i></label>
-  <div class="row"><button id="bMcol" class="ghost">Mühür rengi: ateş</button></div>
-  </div>
-  <div id="stSes" class="tab">
   <label class="set" data-k="vol">Efekt sesi <b></b><input type="range" min="0" max="1" step="0.05"><i>Hareket, patlama ve geçit sesleri. Elin dururken ses çıkmaz.</i></label>
   <label class="set" data-k="music">Ortam müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Arkada çalan yumuşak çan müziği. Sıfırda kapalıdır.</i></label>
-  <label class="set" data-k="gmus">Oyun müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Yalnızca oyun sırasında çalan davul ve bas. Dalga ilerledikçe hızlanır, bossta ağırlaşır. Sıfırda kapalıdır.</i></label>
+  <label class="set" data-k="gmus">Oyun müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Yalnızca oyun sırasında çalan davul ve bas. Sıfırda kapalıdır.</i></label>
+  <div class="row"><button id="bMcol" class="ghost">Mühür rengi: ateş</button><button id="bCvd" class="ghost">Renk dostu büyü renkleri kapalı</button></div>
   </div>
   <div id="stEl" class="tab">
   <label class="set camOnly" data-k="sens">El hassasiyeti <b></b><input type="range" min="0.8" max="2" step="0.05"><i>Elin küçük hareketlerinin ekranda ne kadar büyüyeceği.</i></label>
@@ -104,11 +92,8 @@
     <button id="bCalib" class="ghost camOnly">El merkezini ayarla</button>
     <button id="bHand" class="ghost">Eller: ikisi de</button>
   </div>
-  <div class="row">
-    <button id="bCvd" class="ghost">Renk dostu büyü renkleri kapalı</button>
-    <button id="bTut" class="ghost">Tanıtımı göster</button>
-  </div>
-    <div class="row"><button id="bFs" class="ghost">Tam ekran</button><button id="bDiag" class="ghost">Tanı raporunu kopyala</button></div>
+  <div class="row"><button id="bTut" class="ghost">Tanıtımı göster</button><button id="bFs" class="ghost">Tam ekran</button></div>
+  <div class="row"><button id="bDiag" class="ghost">Tanı raporunu kopyala</button></div>
   <p id="perf" class="perf"></p>
   </div>
 </section>
@@ -147,6 +132,6 @@
 <div id="gameOver" class="go"><div class="goBox"><p class="goT" id="goT">Oyun bitti</p><b id="goScore">0</b><span id="goRank"></span><small id="goBest"></small><div id="goStats" class="goStats"></div><small id="goBadges" class="goBadges"></small><div class="row"><button id="goAgain" class="big">Tekrar oyna</button><button id="goModes" class="ghost">Mod seç</button></div><button id="goClose" class="ghost goX">Kapat</button></div></div>
 
 <div id="scrim" class="scrim"></div>
-<script type="module" src="app.js?v=26"></script>
+<script type="module" src="app.js?v=27"></script>
 </body>
 </html>
