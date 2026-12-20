@@ -928,7 +928,7 @@ void main(){
 }`;
 const BG_VERT = `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BG_FRAG = `
-uniform sampler2D uVid; uniform float uVidOp, uMirror, uTime; uniform vec2 uScale, uRes;
+uniform float uTime; uniform vec2 uRes;
 varying vec2 vUv;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main(){
@@ -943,14 +943,6 @@ void main(){
     float d = length(f - o * 0.7);
     float tw = 0.6 + 0.4 * sin(uTime * (1.0 + h * 3.0) + h * 40.0);
     col += vec3(0.75, 0.8, 1.0) * smoothstep(0.08, 0.0, d) * (h - 0.9) * 6.0 * tw * 0.35;
-  }
-  if (uVidOp > 0.001) {
-    vec2 v = (vUv - 0.5) * uScale + 0.5;
-    if (uMirror > 0.5) v.x = 1.0 - v.x;
-    vec3 cam = texture2D(uVid, v).rgb;
-    float l = dot(cam, vec3(0.299, 0.587, 0.114));
-    cam = mix(vec3(l), cam, 0.55) * vec3(0.8, 0.9, 1.15);
-    col += cam * uVidOp;
   }
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -1063,7 +1055,7 @@ void main(){
   gl_FragColor = vec4(col * uGain * vFade, 1.0);
 }`;
 const BG_FRAG6 = `
-uniform sampler2D uVid; uniform float uVidOp, uMirror, uTime, uSpace; uniform vec2 uScale, uRes, uPar; uniform vec3 uNeb1, uNeb2;
+uniform float uTime, uSpace; uniform vec2 uRes, uPar; uniform vec3 uNeb1, uNeb2;
 varying vec2 vUv;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -1103,14 +1095,6 @@ void main(){
       col += vec3(0.9, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.004, dd)) * (1.0 - along / 0.25) * (1.0 - tt / 0.22) * 1.2 * uSpace;
     }
   }
-  if (uVidOp > 0.001) {
-    vec2 v = (vUv - 0.5) * uScale + 0.5;
-    if (uMirror > 0.5) v.x = 1.0 - v.x;
-    vec3 cam = texture2D(uVid, v).rgb;
-    float l = dot(cam, vec3(0.299, 0.587, 0.114));
-    cam = mix(vec3(l), cam, 0.55) * vec3(0.8, 0.9, 1.15);
-    col += cam * uVidOp;
-  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -1138,20 +1122,11 @@ async function initGL() {
   camera.position.set(0, 0, CAM_Z);
 
   // background
-  const placeholder = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); placeholder.needsUpdate = true;
   const bgMat = new THREE.ShaderMaterial({ vertexShader: BG_VERT, fragmentShader: BG_FRAG6, depthTest: false, depthWrite: false,
-    uniforms: { uVid: { value: placeholder }, uVidOp: { value: 0 }, uMirror: { value: 1 }, uTime: { value: 0 }, uScale: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(W, H) }, uSpace: { value: S.space }, uPar: { value: new THREE.Vector2() }, uNeb1: { value: new THREE.Vector3() }, uNeb2: { value: new THREE.Vector3() } } });
+    uniforms: { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(W, H) }, uSpace: { value: S.space }, uPar: { value: new THREE.Vector2() }, uNeb1: { value: new THREE.Vector3() }, uNeb2: { value: new THREE.Vector3() } } });
   const bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat); bgMesh.frustumCulled = false; bgMesh.renderOrder = -1;
   scene.add(bgMesh);
-  let vt = null;
-  bg = {
-    mat: bgMat, mesh: bgMesh,
-    setVideo(v) {
-      if (vt) { vt.dispose(); vt = null; }
-      if (v) { vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.NoColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false; bgMat.uniforms.uVid.value = vt; }
-      else bgMat.uniforms.uVid.value = placeholder;
-    }
-  };
+  bg = { mat: bgMat, mesh: bgMesh };
 
   // swords
   geo = new THREE.InstancedBufferGeometry();
@@ -1275,7 +1250,6 @@ function render() {
     const u = bg.mat.uniforms;
     par.x += (ctl.cx / halfW - par.x) * 0.03; par.y += (ctl.cy / halfH - par.y) * 0.03;
     u.uTime.value = time; u.uRes.value.set(W * pr, H * pr); u.uSpace.value = S.space; u.uPar.value.set(par.x, par.y); mat.uniforms.uTime.value = time;
-    u.uVidOp.value = 0;
     if (bloomOn()) { try { bloomRender(); } catch (e) { console.warn('bloom', e); bloomBad = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
     else renderer.render(scene, camera);
   } else if (ctx2d) render2D();
@@ -1326,7 +1300,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'} · v20`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'} · v21`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3623,7 +3597,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v20 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v21 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
