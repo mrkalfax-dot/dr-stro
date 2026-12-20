@@ -528,7 +528,8 @@ function updateVideoScale() {
 }
 function mkHand() {
   return { fx: new OneEuro(), fy: new OneEuro(), fs: new OneEuro(0.8, 0.5), ftx: new OneEuro(), fty: new OneEuro(), fo: new OneEuro(1.2, 0.3),
-    x: 0, y: 0, size: 0.2, tipX: 0, tipY: 0, midX: 0, midY: 0, open: 1, g: 'palm', cand: '', candN: 0, seen: 0, present: false, ext: [1, 1, 1, 1], thumb: 1, pinch: 0, since: 0, prevSize: 0, grow: 0, pushUntil: 0, roll: 0, tips: new Float32Array(10), tipEm: 0 };
+    x: 0, y: 0, size: 0.2, tipX: 0, tipY: 0, midX: 0, midY: 0,
+    bx: 0, by: 0, btx: 0, bty: 0, vx: 0, vy: 0, vtx: 0, vty: 0, tBase: 0, open: 1, g: 'palm', cand: '', candN: 0, seen: 0, present: false, ext: [1, 1, 1, 1], thumb: 1, pinch: 0, since: 0, prevSize: 0, grow: 0, pushUntil: 0, roll: 0, tips: new Float32Array(10), tipEm: 0 };
 }
 const hands = [mkHand(), mkHand()];
 let nHands = 0, size0 = 0, lastHandT = 0;
@@ -573,8 +574,16 @@ function processLandmarks(res, now) {
     const { lm, pc } = list[h];
     const dts = hs.present ? (now - hs.seen) / 1000 : 0;
     if (!hs.present) { hs.fx.reset(); hs.fy.reset(); hs.fs.reset(); hs.ftx.reset(); hs.fty.reset(); hs.fo.reset(); hs.since = now; hs.grow = 0; hs.prevSize = 0; }
-    lmToWorld(pc, tmp); if (calib.on) calibSample(rawS[0], rawS[1]); hs.x = hs.fx.f(tmp[0], dts); hs.y = hs.fy.f(tmp[1], dts);
-    lmToWorld(lm[8], tmp); hs.tipX = hs.ftx.f(tmp[0], dts); hs.tipY = hs.fty.f(tmp[1], dts);
+    lmToWorld(pc, tmp); if (calib.on) calibSample(rawS[0], rawS[1]);
+    { const nx = hs.fx.f(tmp[0], dts), ny = hs.fy.f(tmp[1], dts);
+      if (hs.present && dts > 0.002) { const iv = 1 / dts; hs.vx += ((nx - hs.bx) * iv - hs.vx) * 0.45; hs.vy += ((ny - hs.by) * iv - hs.vy) * 0.45; }
+      else { hs.vx = 0; hs.vy = 0; }
+      hs.bx = nx; hs.by = ny; hs.x = nx; hs.y = ny; }
+    lmToWorld(lm[8], tmp);
+    { const nx = hs.ftx.f(tmp[0], dts), ny = hs.fty.f(tmp[1], dts);
+      if (hs.present && dts > 0.002) { const iv = 1 / dts; hs.vtx += ((nx - hs.btx) * iv - hs.vtx) * 0.45; hs.vty += ((ny - hs.bty) * iv - hs.vty) * 0.45; }
+      else { hs.vtx = 0; hs.vty = 0; }
+      hs.btx = nx; hs.bty = ny; hs.tipX = nx; hs.tipY = ny; }
     const m = { x: (lm[8].x + lm[12].x) / 2, y: (lm[8].y + lm[12].y) / 2 }; lmToWorld(m, tmp); hs.midX = tmp[0]; hs.midY = tmp[1];
     for (let f = 0; f < 5; f++) { lmToWorld(lm[4 + f * 4], tmp); hs.tips[f * 2] = tmp[0]; hs.tips[f * 2 + 1] = tmp[1]; }
     // hand roll on screen: wrist to the middle knuckle, 0 when the fingers point up
@@ -627,11 +636,29 @@ function processLandmarks(res, now) {
       if (hs.candN >= 3 && now - hs.candT >= (tricky ? 280 : 170)) hs.g = g;
     } else { hs.cand = g; hs.candN = 0; hs.candT = now; }
     if (hs.g === 'palm' && hs.grow > 1.3 && now - hs.since > 400 && now > hs.pushUntil) { hs.pushUntil = now + 900; hs.pushFire = true; hs.pushPw = hs.grow; }
-    hs.present = true; hs.seen = now;
+    hs.present = true; hs.seen = now; hs.tBase = now;
     if (h === 0) { if (!size0) size0 = sz; else size0 += (sz - size0) * Math.min(1, dts / 7); }
   }
   nHands = (hands[0].present ? 1 : 0) + (hands[1].present ? 1 : 0);
   if (nHands) lastHandT = now;
+}
+
+// Nokta bilgileri, çizdiğimizden daha seyrek gelir. İki okuma arasında el, kendi hız yönünde
+// ileri taşınır; böylece ekranda gördüğün el, elinin bir okuma önce olduğu yerde değil,
+// şu anda olduğu yerde durur. PRED kamera ve model gecikmesini de kapatır.
+const PRED = 0.028;
+function predictHands(now) {
+  for (let h = 0; h < 2; h++) {
+    const hs = hands[h];
+    if (!hs.present || !hs.tBase) continue;
+    const la = Math.min((now - hs.tBase) / 1000 + PRED, 0.14), cap = halfW * 0.45;
+    let dx = hs.vx * la, dy = hs.vy * la;
+    const m = Math.hypot(dx, dy); if (m > cap) { const q = cap / m; dx *= q; dy *= q; }
+    hs.x = hs.bx + dx; hs.y = hs.by + dy;
+    let tx = hs.vtx * la, ty = hs.vty * la;
+    const m2 = Math.hypot(tx, ty); if (m2 > cap) { const q = cap / m2; tx *= q; ty *= q; }
+    hs.tipX = hs.btx + tx; hs.tipY = hs.bty + ty;
+  }
 }
 
 let touch = { active: false, x: 0, y: 0, hold: false, rainUntil: 0, throwUntil: 0, release: 0, pts: new Map(), pinch0: 0, ang0: 0, scale: 1, lastTap: 0, downT: 0, moved: false };
@@ -736,13 +763,84 @@ async function initHands() {
   catch (e) { console.warn('GPU delegate failed, using CPU', e); landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts('CPU')); }
 }
 
+// ---- el takibi hattı: kareler ayrı iş parçacığına gider, oyun hiç beklemez ----------
+let hw = null, hwReady = false, inFlight = false, frameCB = 0, pumpT = 0, capOpt = true;
+let detRate = 0, detLast = 0, detTook = 0, hwFailed = false, hwReads = 0;
+const CAP_W = 384, CAP_H = 288;
+
+function hwStart() {
+  if (hw || hwFailed || window.__testVision) return false;
+  if (!window.Worker || !window.createImageBitmap || !window.OffscreenCanvas) return false;
+  try { hw = new Worker('hand-worker.js', { type: 'module' }); } catch (e) { hw = null; hwFailed = true; return false; }
+  hw.onerror = () => { hwDrop(); };
+  hw.onmessage = e => {
+    const d = e.data;
+    if (d.type === 'ready') { hwReady = true; hideMsg(); return; }
+    if (d.type === 'fail') { hwDrop(); return; }
+    if (d.type !== 'res') return;
+    inFlight = false;
+    if (d.drop) return;
+    const now = performance.now();
+    detTook += ((d.took || 0) - detTook) * 0.2;
+    if (detLast) detRate += (1000 / Math.max(1, now - detLast) - detRate) * 0.2;
+    detLast = now;
+    processLandmarks(d, now);
+    // if the worker reads and reads but never once finds a hand, something about the frames it
+    // gets is wrong on this device: go back to reading on the game thread, which is slower but sure
+    if (++hwReads > 120 && !lastHandT) { msg('El algılama yedek yola geçti.', false, 2200); hwDrop(); }
+  };
+  hw.postMessage({ type: 'init', urls: MP_URLS, model: MODEL_URL, numHands: 2, stub: window.__hwStub || 0 });
+  return true;
+}
+// if the worker cannot run, fall back to reading on the game thread as before
+function hwDrop() {
+  if (hw) { try { hw.terminate(); } catch (e) {} }
+  hw = null; hwReady = false; inFlight = false; hwFailed = true; pumpOff();
+  if (camOn && !landmarker) initHands().catch(() => {});
+}
+function grabFrame() {
+  const o = capOpt ? { resizeWidth: CAP_W, resizeHeight: CAP_H, resizeQuality: 'low' } : undefined;
+  return createImageBitmap(video, o).catch(e => { if (capOpt) { capOpt = false; return createImageBitmap(video); } throw e; });
+}
+function pumpFrame() {
+  if (!camOn || !hw || !hwReady || inFlight || video.readyState < 2) return;
+  if (video.currentTime === lastVideoTime) return;   // the same picture twice teaches the model nothing
+  lastVideoTime = video.currentTime;
+  inFlight = true;
+  const ts = performance.now();
+  grabFrame().then(bm => {
+    if (!hw || !camOn) { try { bm.close(); } catch (e) {} inFlight = false; return; }
+    hw.postMessage({ type: 'frame', bitmap: bm, ts }, [bm]);
+  }).catch(() => { inFlight = false; });
+}
+// driven by the camera itself, not by the draw loop: every new camera frame is read,
+// and a slow frame of the game never costs us a reading
+function pumpOn() {
+  pumpOff();
+  if (video.requestVideoFrameCallback) {
+    const cb = () => { pumpFrame(); if (camOn) frameCB = video.requestVideoFrameCallback(cb); };
+    frameCB = video.requestVideoFrameCallback(cb);
+  } else pumpT = setInterval(pumpFrame, 25);
+}
+function pumpOff() {
+  if (frameCB && video.cancelVideoFrameCallback) { try { video.cancelVideoFrameCallback(frameCB); } catch (e) {} }
+  frameCB = 0;
+  if (pumpT) { clearInterval(pumpT); pumpT = 0; }
+  inFlight = false;
+}
+
 function detect(now) {
+  if (hw) return;                       // the worker feeds itself from the camera
   if (!camOn || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVideoTime) return;
   if (now - lastDetect < (isMobile ? 30 : 16)) return;
   lastVideoTime = video.currentTime; lastDetect = now;
   try {
+    const t0 = performance.now();
     const res = landmarker.detectForVideo(video, now);
+    detTook += (performance.now() - t0 - detTook) * 0.2;
+    if (detLast) detRate += (1000 / Math.max(1, now - detLast) - detRate) * 0.2;
+    detLast = now;
     processLandmarks(res, now);
   } catch (e) { console.warn(e); }
 }
@@ -768,7 +866,12 @@ async function startCamera() {
   await new Promise(r => video.readyState >= 2 ? r() : video.addEventListener('loadeddata', r, { once: true }));
   updateVideoScale();
   camOn = true; $('#bCam').classList.add('on'); document.body.classList.add('cam');
-  if (!landmarker) {
+  if (hwStart()) {
+    // the model loads inside the worker; the game keeps running at full speed while it does
+    msg('El algılama yükleniyor… (ilk açılışta birkaç saniye)', false, 0);
+    pumpOn();
+    setTimeout(() => { if (camOn && hw && !hwReady) hwDrop(); }, 16000);   // never leave it hanging
+  } else if (!landmarker) {
     msg('El algılama yükleniyor… (ilk açılışta birkaç saniye)', false, 0);
     try { await initHands(); }
     catch (e) { console.error(e); stopCamera(); msg('El algılama yüklenemedi. İnternet bağlantını kontrol et. Dokunarak oynayabilirsin.', true, 7000); return false; }
@@ -777,7 +880,7 @@ async function startCamera() {
   return true;
 }
 function stopCamera() {
-  camOn = false; $('#bCam').classList.remove('on'); document.body.classList.remove('cam');
+  camOn = false; pumpOff(); $('#bCam').classList.remove('on'); document.body.classList.remove('cam');
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   video.pause(); video.srcObject = null;
   hands.forEach(h => { h.present = false; }); nHands = 0;
@@ -1300,7 +1403,7 @@ function perfTick(now, rawDt) {
       else if (!bloomAuto && bloomOffs < 3) bloomAuto = true;
     }
   } else perf.good = 0;
-  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'} · v22`;
+  const pe = $('#perf'); if (pe) pe.textContent = `${Math.round(perf.fps)} fps · ekran ${perf.refresh} Hz · ${count.toLocaleString('tr-TR')} parçacık · çözünürlük ×${pr.toFixed(2)} · ekranda %${diagVis}${nanFixes ? ' · onarım ' + nanFixes : ''}${renderer ? ' · 3D ' + selfTest : ' · sade mod'}${renderer ? ' · ışıma ' + (bloomOn() ? 'açık' : bloomBad ? 'yok' : 'kapalı') : ''} · ses ${snd.ctx ? snd.ctx.state : 'yok'}${camOn ? ` · el ${detRate.toFixed(0)}/sn ${detTook.toFixed(0)} ms ${hw ? 'ayrı' : 'oyun'} iş parçacığında` : ''} · v23`;
 }
 
 // ---------------------------------------------------------------- sound v7: silent at rest, every effect is a short event with a soft start, a small hall gives the space
@@ -3354,6 +3457,7 @@ function loop(now) {
   if (FX.slow > 0) FX.slow -= dt;
   if (FX.stop > 0) FX.stop -= dt;
   detect(now);
+  predictHands(now);
   updateControl(dt, now);
   step(sdt, now);
   gameTick(sdt);
@@ -3621,7 +3725,7 @@ function buildUI() {
     sh.querySelectorAll(':scope > .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.t)); });
   $('#scrim').addEventListener('pointerdown', closeSheets);
   const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v22 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
+  $('#bDiag').onclick = () => { const t = `TAARRUZ tanı · ${new Date().toLocaleString('tr-TR')}\nsürüm: v23 · ${navigator.userAgent}\nekran: ${W}×${H} · piksel oranı ${devicePixelRatio || 1} · ${renderer ? '3D ' + selfTest : 'sade mod'}\n${$('#perf').textContent}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Tanı raporu kopyalandı.', false, 2600)).catch(() => msg(t, false, 12000)); };
   $('#bFs').onclick = () => {
     if (!fsOK) { msg('iPhone’da tam ekran için Paylaş > Ana Ekrana Ekle ile aç.', false, 4500); return; }
     const d = document, el = d.documentElement;
@@ -3724,6 +3828,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     get count() { return count; }, get pr() { return pr; }, get nHands() { return nHands; }, get camOn() { return camOn; },
     get halfW() { return halfW; }, get halfH() { return halfH; }, get W() { return W; }, get H() { return H; },
     get selfTest() { return selfTest; }, get diagVis() { return diagVis; }, get nanFixes() { return nanFixes; },
+    get detRate() { return detRate; }, get detTook() { return detTook; }, get hw() { return hw; }, get hwReady() { return hwReady; }, predictHands,
     get modeKey() { return modeKey; }, get landmarker() { return landmarker; }, get sheetOpen() { return sheetOpen; },
     closeSheets, gameToggle, gameStart, bloomOn, save, msg, setShape };
   for (const k in live) { const d = Object.getOwnPropertyDescriptor(live, k); try { Object.defineProperty(window, k, d.get ? { get: d.get, configurable: true } : { value: d.value, writable: true, configurable: true }); } catch (e) {} }

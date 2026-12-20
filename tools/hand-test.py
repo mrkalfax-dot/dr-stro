@@ -75,6 +75,40 @@ async def main():
                 perf = await pg.evaluate("[Math.round(perf.fps), 0, count, +pr.toFixed(2), bloomOn()]")
                 print('     hız: %s fps · yavaş kare %s ms · %s parçacık · ×%s · ışıma %s' % tuple(perf))
                 await ctx.close()
+            # ---- the reading must happen off the game thread, and fast
+            ctx = await b.new_context(viewport={'width': 390, 'height': 844}, permissions=['camera'])
+            pg = await ctx.new_page()
+            pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
+            await pg.add_init_script('window.__hwStub = 40;')
+            await pg.goto(f'http://localhost:{PORT}/index.html')
+            await pg.wait_for_timeout(2500)
+            await pg.click('#goCam')
+            for _ in range(20):
+                await pg.wait_for_timeout(500)
+                if await pg.evaluate('!!window.hwReady'): break
+            check('reading runs in its own worker', await pg.evaluate('!!window.hw && !!window.hwReady'))
+            await pg.wait_for_timeout(2000)
+            await pg.evaluate('perf.fps = 0')
+            await pg.wait_for_timeout(5000)
+            fps = await pg.evaluate('Math.round(perf.fps)')
+            # the carry-forward is sampled over a moment: right after a reading lands x equals the
+            # reading itself, so a single peek can legitimately show no lead
+            lead = await pg.evaluate("""
+              new Promise(res => { let m = 0, n = 0;
+                const t = setInterval(() => { m = Math.max(m, Math.abs(hands[0].x - hands[0].bx));
+                  if (++n > 30) { clearInterval(t); res(+m.toFixed(3)); } }, 40); })""")
+            st = await pg.evaluate("[+detRate.toFixed(1), nHands, 0]")
+            st[2] = lead
+            print('     ayrı iplikte okuma: %s/sn · el %s · tahmin %s birim' % tuple(st))
+            # the point of the worker: a 40 ms model cannot stall the drawing. On the game thread the
+            # same model drags the whole game down to single digits, so this bar can only be cleared off-thread.
+            print('     40 ms modelle oyun hızı: %s fps' % fps)
+            check('a 40 ms model does not stall the game', fps >= 12, fps)
+            check('a 40 ms model still reads 8+ times a second', st[0] >= 8, st[0])
+            check('the hand is seen through the worker', st[1] == 1, st)
+            check('the hand is carried forward between readings', st[2] > 0.001, st[2])
+            await ctx.close()
+
             check('no page errors', not errs)
             for e in errs[:10]: print('    ', e)
             await b.close()
