@@ -108,10 +108,10 @@ export function createEngine(canvas, opt) {
     cam.viewH = Math.min(need, 9); cam.viewW = cam.viewH * a; cam.dist = cam.viewH / 2 / Math.tan(FOV / 2); cam.floor = -cam.viewH * (a < 1 ? .33 : .37); targets();
   }
   const f3 = (l, v) => l && gl.uniform3f(l, v[0], v[1], v[2]), f1 = (l, v) => l && gl.uniform1f(l, v);
-  const EJ = new Float32Array(63);
+  const EJ = new Float32Array(126);
   function sim(s, dt) {
     const p = P.sim, u = p.u; gl.useProgram(p.p);
-    gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); f3(u.uE, s.E); f3(u.uEq, s.Eq); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
+    gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); gl.uniform3fv(u.uE, s.E); gl.uniform3fv(u.uEq, s.Eq); f3(u.uC2, s.C2); f3(u.uC2q, s.C2q); f3(u.uPp, s.pp); f3(u.uGust, s.gust); f3(u.uKc, s.kc); f1(u.uTwo, s.two); f1(u.uForm2, s.form2); f1(u.uHeat2, s.heat2); f1(u.uPw, s.pw); f1(u.uTor, s.tor); f1(u.uIce, s.ice); f1(u.uPop, s.pop); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
     f1(u.uS, s.S); f1(u.uT, s.t); f1(u.uDt, dt); f1(u.uForm, s.form); f1(u.uHeat, s.heat); f1(u.uKick, s.kick); f1(u.uHold, s.hold); f1(u.uField, s.field); f1(u.uTrailW, s.trailW); f1(u.uFloor, cam.floor); f1(u.uSpin, s.spin); f1(u.uSpeed, s.speed); f1(u.uTight, s.tight); f1(u.uWide, Math.max(cam.viewW, 4));
     const d = sets[1 - cur]; gl.bindVertexArray(sets[cur].sim); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, d.tf);
     gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, drawN); gl.endTransformFeedback();
@@ -121,15 +121,15 @@ export function createEngine(canvas, opt) {
     texs.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); }); set && set(pr.u); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   function render(s) {
     const k = s.shake || 0, sx = Math.sin(s.t * 71) * k, sy = Math.cos(s.t * 83) * k, dr = Math.sin(s.t * .17) * .22;
-    look(dr + s.C[0] * .10 + sx, .62 + s.C[1] * .05 + sy, cam.dist, s.C[0] * .06 + sx, -.02 + sy, 0);
+    const lx = s.C[0] + (s.C2[0] - s.C[0]) * s.two * .5; look(dr + lx * .10 + sx, .62 + s.C[1] * .05 + sy, cam.dist, lx * .06 + sx, -.02 + sy, 0);
     cam.focus = Math.max(3, cam.dist - s.C[2]);
-    const g = project(s.C[0] + .25, s.C[1] + .15, -1), hor = project(0, cam.floor, -5)[1];
+    const mt = s.two * .5, gx = s.C[0] + (s.C2[0] - s.C[0]) * mt, gy = s.C[1] + (s.C2[1] - s.C[1]) * mt, g = project(gx + .25 * (1 - s.two), gy + .15, -1), hor = project(0, cam.floor, -5)[1];
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, W, HT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(empty); gl.useProgram(P.bg.p); let u = P.bg.u; gl.depthMask(false);
-    gl.uniform2f(u.uGl, g[0], g[1]); f1(u.uAsp, cssW / cssH); f1(u.uT, s.t); f1(u.uHeatG, s.warm); f1(u.uFlash, s.flash); f1(u.uHor, hor); f1(u.uFormG, s.form); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
-    const tint = [.13 + s.warm * .12, .128 - s.warm * .07, .155 - s.warm * .125];
+    gl.uniform2f(u.uGl, g[0], g[1]); f1(u.uAsp, cssW / cssH); f1(u.uT, s.t); f1(u.uHeatG, s.warm); f1(u.uFlash, s.flash); f1(u.uHor, hor); f1(u.uFormG, s.form); f1(u.uIceG, s.ice * (1 - s.warm)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+    const tint = [.13 + s.warm * .12, .128 - s.warm * .07, .155 - s.warm * .125].map((v, i) => v + ([.035, .085, .125][i] - v) * s.ice * (1 - s.warm));
     const common = u => { gl.uniformMatrix4fv(u.uVP, false, cam.vp); f3(u.uCam, cam.p); f3(u.uFwd, cam.f); f3(u.uTint, tint); f1(u.uHeatG, s.warm); f1(u.uFocus, cam.focus); f1(u.uFloor, cam.floor); };
-    gl.useProgram(P.shard.p); common(P.shard.u); f1(P.shard.u.uSize, opt.size * Math.sqrt(N / drawN)); gl.bindVertexArray(sets[cur].draw); gl.drawElementsInstanced(gl.TRIANGLES, 24, gl.UNSIGNED_SHORT, 0, drawN);
+    gl.useProgram(P.shard.p); common(P.shard.u); f1(P.shard.u.uIceV, s.ice); f1(P.shard.u.uSize, opt.size * Math.sqrt(N / drawN)); gl.bindVertexArray(sets[cur].draw); gl.drawElementsInstanced(gl.TRIANGLES, 24, gl.UNSIGNED_SHORT, 0, drawN);
     gl.useProgram(P.deb.p); u = P.deb.u; common(u); f3(u.uC, s.C); f1(u.uT, s.t); f1(u.uPush, s.push); f1(u.uForm, s.form); f1(u.uWide, Math.max(cam.viewW, 4)); f1(u.uSpin, s.spin);
     for (const d of debs) { gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.c, gl.UNSIGNED_SHORT, 0, d.n); }
     if (s.arcN) { gl.bindBuffer(gl.ARRAY_BUFFER, bArc); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.arc.subarray(0, s.arcN * 4)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.useProgram(P.arc.p); gl.uniformMatrix4fv(P.arc.u.uVP, false, cam.vp); f3(P.arc.u.uCol, s.warm > .3 ? [1.6, .9, .45] : [1.1, 1.2, 1.7]); gl.bindVertexArray(arcV); gl.drawArrays(gl.TRIANGLES, 0, s.arcN); gl.disable(gl.BLEND); gl.depthMask(true); }

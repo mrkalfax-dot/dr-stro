@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Uçtan uca test. Gerçek el modeli, kamera yerine verilen el videosunu (mjpeg) okur.
-Kullanım: python3 tools/test.py el.mjpeg"""
+Kullanım: python3 tools/test.py el.mjpeg [iki-el.mjpeg]"""
 import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bad = []
@@ -27,12 +27,22 @@ async def main():
         for _ in range(120): seen.add((await g.evaluate('()=>{__t.frame(3,1/45);return [__t.gest,__t.st.push>.3]}'))[0])
         ck('gerçek elden jest çıkıyor', 'open' in seen and 'fist' in seen, sorted(seen))
         ck('parçacıklar sağlam', await g.evaluate('__t.E.read().every(Number.isFinite)&&!__t.E.err()'))
+    if len(sys.argv) > 2:
+      b2 = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS[:-1] + ['--use-file-for-fake-video-capture=' + os.path.abspath(sys.argv[2])]); g = await b2.new_page(); await g.goto(U + '?test&s=.5&n=6000'); await g.click('#goCam')
+      for _ in range(80):
+        await g.wait_for_timeout(250)
+        if await g.evaluate('(__t.trk.two||0)>12'): break
+      for _ in range(40): await g.evaluate('__t.frame(4,1/40)'); await g.wait_for_timeout(20)
+      r = await g.evaluate('[__t.trk.two,__t.trk.reads,__t.st.two]'); ck('gerçek iki el, köprü', r[0] > 12 and r[2] > .9, r); await b2.close()
     g = await page(U + '?test&s=.5&n=6000'); await g.click('#goTouch')
-    for q in ('open', 'fist', 'point', 'two', 'horns'):
+    for q in ('open', 'fist', 'point', 'two', 'horns', 'pinch', 'three'):
       await g.evaluate(f"__t.tp.pose='{q}';__t.frame(90)"); ck('poz ' + q, await g.evaluate('__t.gest') == q)
+      ck('  tanıma ' + q, await g.evaluate(f"import('./hand.js').then(H=>H.classify(H.buildPose(H.POSE.{q})))") == q)
+    await g.evaluate("__t.tp.pose='duo';__t.frame(160)"); ck('iki el köprüsü', await g.evaluate('__t.st.two>.95&&__t.st.form2===1'))
+    await g.evaluate("__t.tp.pose='ice';__t.frame(160)"); ck('buz ve tek ele dönüş', await g.evaluate('__t.st.ice>.9&&__t.st.two<.01'))
     await g.evaluate("__t.tp.pose='fist';__t.frame(130);__t.tp.pose='open';__t.frame(4)"); ck('yumruk açılınca patlıyor', await g.evaluate('__t.st.hold<.2&&__t.charge===0'))
     await g.evaluate('__t.frame(260)'); ck('patlamadan sonra el toplanıyor', await g.evaluate("(()=>{const P=__t.E.read(),C=__t.st.C;let n=0;for(let i=0;i<P.length;i+=4)if(Math.hypot(P[i]-C[0],P[i+1]-C[1],P[i+2]-C[2])<2.6)n++;return n/(P.length/4)})()") > .4)
-    a = await g.evaluate("""async()=>{const {createSound}=await import('./sound.js');const c=new OfflineAudioContext(2,44100*4,44100),s=createSound();s.test(c);s.boom(1);s.zap();s.rise();const d=(await c.startRendering()).getChannelData(0);let p=0,r=0;for(const v of d){p=Math.max(p,Math.abs(v));r+=v*v}return [p,Math.sqrt(r/d.length)]}"""); ck('ses var ve kırpmıyor', a[1] > .01 and a[0] < 1, a)
+    a = await g.evaluate("""async()=>{const {createSound}=await import('./sound.js');const c=new OfflineAudioContext(2,44100*4,44100),s=createSound();s.test(c);s.tick(1,1,1);s.boom(1);s.zap();s.rise();s.suck();s.pop();s.glass();const d=(await c.startRendering()).getChannelData(0);let p=0,r=0;for(const v of d){p=Math.max(p,Math.abs(v));r+=v*v}return [p,Math.sqrt(r/d.length)]}"""); ck('ses var ve kırpmıyor', a[1] > .01 and a[0] < 1, a)
     g = await page(U + '?s=.4&n=3000'); await g.wait_for_timeout(4000); ck('normal döngü dönüyor', await g.evaluate('__t.st.t>.3'), await g.evaluate('__t.st.t'))
     g = await page(U + 'eski/'); await g.wait_for_timeout(2000); ck('eski sürüm açılıyor', await g.evaluate("!!document.querySelector('#stage canvas')"))
     ck('sayfa hatası yok', not errs, errs[:3]); ck('dışarı bağlantı yok', not ext, ext[:3]); await b.close()
