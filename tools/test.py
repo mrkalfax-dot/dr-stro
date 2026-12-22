@@ -78,8 +78,8 @@ async def main():
     g = await page(U + '?s=.3&n=2000'); await g.click('#goCam')
     for _ in range(60):
       await g.wait_for_timeout(300)
-      if 'görülüyor' in await g.inner_text('#miniT') or 'iki el' in await g.inner_text('#miniT'): break
-    x = await g.inner_text('#miniT'); ck('sağ alttaki yazı donmuyor', x in ('el görülüyor', 'iki el'), x); ck('rapor hatasız', 'hata: yok' in await g.evaluate('__t.diag()'), await g.evaluate('__t.diag()'))
+      if await g.evaluate("__t.h[0].here&&__t.h[0].form>.9"): break
+    ck('normal döngüde el oluşuyor', await g.evaluate('__t.h[0].form>.9')); ck('rapor hatasız', 'hata: yok' in await g.evaluate('__t.diag()'), await g.evaluate('__t.diag()'))
     g = await page(U + 'eski/'); await g.wait_for_timeout(2000); ck('eski sürüm açılıyor', await g.evaluate("!!document.querySelector('#stage canvas')"))
     ck('sayfa hatası yok', not errs, errs[:3]); ck('dışarı bağlantı yok', not ext, ext[:3]); await b.close()
 try: asyncio.run(main())

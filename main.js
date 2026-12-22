@@ -2,7 +2,7 @@ import { createEngine } from './engine.js';
 import { SHAPES, byKey, drawHand } from './ui.js';
 import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
 import { createSound } from './sound.js';
-const VER = 'v108', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+const VER = 'v109', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
@@ -20,7 +20,7 @@ const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32A
 const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, fistT: -9, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
 let h = [newHand(), newHand()], ansT = -1e9; // el ancak model 'yok' dediğinde yok sayılır; okumanın gecikmesi eli düşürmez
 const handHere = o => { const n = performance.now(); return o.had ? n - ansT < 1500 : n - o.seenT < 300; };
-let live = 'demo', gest = 'none', slow = 1, demoT = 0, iceT = 0, gustT = 0, seqT = -9, fistSeen = -9, drift = 0, driftT = 0, intentT = 0, gatherT = 9, driftG = '', noteT = 0, jmode = 0, jcd = 0, stick = 0, fkey = '', fkT = 0, warpOn = 0, trA = 0, trail0 = false, upT = 0, bmode = 0, bLost = 0, bReady = 0, calm = 0, bvel = [0, 0, 0], roll = 0;
+let live = 'demo', gest = 'none', slow = 1, demoT = 0, iceT = 0, gustT = 0, seqT = -9, fistSeen = -9, drift = 0, driftT = 0, intentT = 0, gatherT = 9, driftG = '', noteT = 0, jmode = 0, jcd = 0, stick = 0, fkey = '', fkT = 0, trA = 0, upT = 0, bmode = 0, bLost = 0, bReady = 0, calm = 0, bvel = [0, 0, 0], roll = 0;
 const tv = new Float32Array(192), cp = [0, .05, .05, .05, .05, 0], tp = { x: 0, y: .05, pose: 'open' };
 const pc = J => [0, 1, 2].map(k => (J[0][k] + J[5][k] + J[9][k] + J[13][k] + J[17][k]) / 5);
 function sizeS() { return Math.min(E.cam.viewH * 2.15, E.cam.viewW * 3.15) * (1 - .27 * st.two); }
@@ -100,7 +100,7 @@ function release() { jhit = [(st.C[0] + st.C2[0]) / 2, (st.C[1] + st.C2[1]) / 2,
 function step(rawDt) {
   slow += (1 - slow) * (1 - Math.exp(-rawDt * 1.7)); const dt = rawDt * slow, e = (a, b, r) => a + (b - a) * (1 - Math.exp(-rawDt * r)); st.t += dt; st.S = sizeS();
   // elin kaynağı: kamera, dokunma ya da açılıştaki gösteri
-  let iceWant = false, poseNow = '';
+  let iceWant = false;
   if (live === 'cam') {
     const nw = performance.now(); h.forEach(o => { o.here = handHere(o); }); if (h[0].here && h[1].here) { if (st.gap < 2.7 * st.S * .083) stick = nw + 1600; } else if (nw < stick && (h[0].here || h[1].here)) h[0].here = h[1].here = true;
     if (h[1].here && !h[0].here && performance.now() - h[0].seenT > 300) swap();
@@ -112,7 +112,7 @@ function step(rawDt) {
   } else {
     let pose = tp.pose, here = true;
     if (live === 'demo') { demoT += rawDt; const c = demoT % 27; here = TEST || c < 25.4; pose = tp.force || (c < 5 ? 'open' : c < 7.4 ? 'fist' : c < 11 ? 'open' : c < 16.5 ? 'duo' : c < 20.5 ? 'ball' : c < 24.5 ? 'thumb' : 'open'); }
-    poseNow = pose; const duo = pose === 'duo', tg = POSE[duo && tp.dp || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
+    const duo = pose === 'duo', tg = POSE[duo && tp.dp || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
     const vw = E.cam.viewW, vh = E.cam.viewH, dx = live === 'demo' ? Math.sin(st.t * .5) * vw * .05 : tp.x * vw, dy = live === 'demo' ? vh * .015 : Math.max(E.cam.floor + 1.1, tp.y * vh);
     const br = cp.map((v, i) => i < 5 ? v + Math.sin(st.t * 1.3 + i * .9) * .025 : v), P = buildPose(br), sp = Math.min(vw * .29, 1.75) * (live === 'demo' ? .86 + .14 * Math.sin(st.t * .9) : Math.max(.36, 1.12 - Math.abs(tp.x) * 2.6)), flip = pose === 'ice' ? 2.75 : 0; st.fl = e(st.fl || 0, flip, 5); st.rx = e(st.rx || 0, pose === 'ball' ? -1.12 : 0, 5); if (st.form > .9) { ext(h[0], P); h[1].ext = h[0].ext.slice(); }
     place(h[0].goal, P, duo ? -sp : dx, dy - (pose === 'ball' ? vh * .05 : 0), 0, st.rx - .08 + Math.sin(st.t * .7) * .07, .16 + st.fl + Math.sin(st.t * .43) * .24 * (duo ? .4 : 1) + (duo ? .35 : dx * .12), .10 - dx * .10 + Math.sin(st.t * .6) * .05 - (duo ? .28 : 0));
@@ -210,60 +210,50 @@ setInterval(() => { const o = h[0], v = Math.hypot(...o.vel) / (st.S * .083); tr
 function loop(t) {
   requestAnimationFrame(loop); if (document.hidden) { lastT = t; return; } const d = Math.min(100, t - lastT || 16); lastT = t;
   sd = d < sd * 1.5 && d > sd * .5 ? sd + (d - sd) * .12 : d; const c0 = performance.now(); // küçük zamanlama titremeleri harekete yansımasın
-  try { step(Math.min(sd / 1000, .034)); E.render(st); ui(t); if ((loop.n = (loop.n || 0) + 1) % 8 === 0) mini(); } catch (e) { if (!loop.e) { loop.e = String(e.message || e); console.error(e); } }
+  try { step(Math.min(sd / 1000, .034)); E.render(st); ui(t); } catch (e) { if (!loop.e) { loop.e = String(e.message || e); console.error(e); } }
   if (d < sd * .5 || d >= sd * 1.5) sd = 16.7; cpu += (performance.now() - c0 - cpu) * .05; govern(d);
 }
 
 // ---- arayüz
-const mc = $('#mini'), mx = mc.getContext('2d'), BN = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
-function mini() { if (live !== 'cam') return; const w = mc.width, hh = mc.height, L = h.filter(o => o.raw && handHere(o)), ok = L.length; mx.clearRect(0, 0, w, hh); $('#miniT').textContent = !trk.isReady() ? 'hazırlanıyor' : ok ? (ok > 1 ? 'iki el' : 'el görülüyor') : 'el yok'; $('#miniB').classList.toggle('ok', !!ok); if (!ok) return;
-  mx.lineWidth = 3; mx.lineCap = mx.lineJoin = 'round'; mx.strokeStyle = 'rgba(255,255,255,.85)'; const a = trk.aspect(), k = Math.min(w / a, hh), ox = (w - k * a) / 2, oy = (hh - k) / 2; for (const { raw } of L) for (const b of BN) { mx.beginPath(); b.forEach((i, n) => { const x = ox + (1 - raw[i].x) * k * a, y = oy + raw[i].y * k; n ? mx.lineTo(x, y) : mx.moveTo(x, y); }); mx.stroke(); } }
 // ---- arayüz: şeklin adı, sıradaki hareketin çizimi, elin kameradaki durumu
-const hint = $('#hint'), hc = $('#hintC'), tried = new Set();
-let shape = 'none', shT = 0, want = null, wantT = 0, restT = 0, lostT = 0, durT = 0, dur = '', okT = 0, pinned = false;
-function onShape(k, v, dt) { if (k !== shape) { shape = k; shT = 0; } else shT += dt; if (live === 'demo') return; if (k !== 'none' && k !== 'fist' && v > .82 && shT > .35) discover(k); }
-function discover(k) {
-  if (live === 'demo') return; if (want === k && !okT) { okT = 1.5; hint.classList.add('ok'); }
-  tried.add(k);
-}
-function ask(k, pin) { want = k; wantT = 0; okT = 0; pinned = !!pin; hint.classList.remove('ok'); if (k) { $('#hintT').textContent = byKey[k].el; /* yalnız ekran okuyucuya */ hint.classList.add('on'); } else hint.classList.remove('on'); }
+const hint = $('#hint'), hc = $('#hintC');
+let shape = 'none', shT = 0, want = null, wantT = 0, lostT = 0, durT = 0, dur = '', okT = 0;
+function onShape(k, v, dt) { if (k !== shape) { shape = k; shT = 0; if (live === 'cam') mark(k); } else shT += dt; if (live === 'demo') return; if (k !== 'none' && k !== 'fist' && v > .82 && shT > .35) discover(k); }
+// istenen hareket yapılınca gösterim biter
+function discover(k) { if (want === k && !okT) okT = .6; }
+// hareketin gösterimi yalnız oyuncu şeritte bir ele dokununca çıkar, kendiliğinden hiçbir şey önerilmez
+function ask(k) { want = k; wantT = 0; okT = 0; $('#hintT').textContent = k ? byKey[k].el : ''; hint.classList.toggle('on', !!k); }
 let uiL = 0;
 function ui(t) { const dt = Math.min(.2, (t - uiL) / 1000); uiL = t; if (live === 'demo') return;
   if (live !== 'cam') return;
   const a = h[0], seen = a.here && a.raw; lostT = seen ? 0 : lostT + dt; let b = '';
-  if (trk.isReady()) { if (!seen) b = lostT > 9 ? 'Elini göremiyorum. Işığa dön, avucunu aç.' : lostT > 1.2 ? 'Elini kameraya göster' : ''; else if (a.ap > .66) b = 'Elini biraz uzaklaştır'; else if (a.ap < .12) b = 'Elini biraz yaklaştır'; else if (a.edge > 3 && !h[1].here) b = 'Elini ortaya getir'; }
+  if (trk.isReady()) { if (!seen) b = lostT > 9 ? 'Elini göremiyorum. Işığa dön, avucunu aç.' : lostT > 1.2 ? 'Elini kameraya göster' : ''; else if (a.ap > .66) b = 'Elini biraz uzaklaştır'; else if (a.ap < .09 && a.gest !== 'fist') b = 'Elini biraz yaklaştır'; else if (a.edge > 3 && !h[1].here) b = 'Elini ortaya getir'; }
   else b = trk.state === 'hata' ? '' : 'El okuma hazırlanıyor';
   durT = b && b === dur ? durT + dt : 0; dur = b; const s = $('#say'); if (b && (durT > .8 || !trk.isReady() || !seen)) { if (s.textContent !== b) s.textContent = b; s.classList.add('on'); } else if (!b) s.classList.remove('on');
-  // sıradaki hareket: oyuncu bir süre aynı şeyi yapınca, denemediği en kolay hareket gösterilir
-  if (okT > 0) { okT -= dt; if (okT <= 0) { ask(null); restT = 0; } }
-  else if (want) { wantT += dt; if (wantT > (pinned ? 40 : 12)) { ask(null); restT = -8; } }
-  else if (seen && !drift && !$('#sheet').open) { restT += dt; if (restT > (tried.size ? 7 : 1.5)) { const n = SHAPES.find(x => !tried.has(x.k) && x.k !== skip); if (n) { skip = n.k; ask(n.k); } restT = 0; } }
+  if (okT > 0) { okT -= dt; if (okT <= 0) ask(null); } else if (want) { wantT += dt; if (wantT > 6) ask(null); }
   hint.classList.toggle('hid', !!b && !seen); if (want && hint.classList.contains('on')) drawHand(hc, want, okT ? null : wantT);
 }
-let skip = '';
 function status() { if (live === 'cam' && trk.state === 'hata') msg('El okuma açılamadı. Geri dönüp dokunarak oynayabilirsin. (' + trk.err.slice(0, 60) + ')', 9000); }
-// ---- hareketler sayfası ve dokunma kipinin şeridi
-const sheet = $('#sheet');
-for (const s of SHAPES) { const mk = (box, sz) => { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.dataset.g = s.k; b.setAttribute('aria-label', s.el); c.width = c.height = sz; b.append(c); box.append(b); drawHand(c, s.k, null); return [b, c]; };
-  const [b] = mk($('#grid'), 220); b.onclick = () => { sheet.close(); if (live === 'touch') pick(s.k); else ask(s.k, true); };
-  const [r] = mk($('#gs'), 144); r.onclick = () => pick(s.k); }
+// ---- alttaki şerit: her hareketin eli. Kamerada yapılan hareket yanar, dokunulan nasıl yapıldığını gösterir; kamerasız kipte dokunulan seçilir.
+const gs = $('#gs');
+for (const s of SHAPES) { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.dataset.g = s.k; b.setAttribute('aria-label', s.el); c.width = c.height = 144; b.append(c); gs.append(b); drawHand(c, s.k, null); b.onclick = () => live === 'touch' ? pick(s.k) : ask(want === s.k ? null : s.k); }
+function mark(k) { for (const b of gs.children) { const on = b.dataset.g === k; b.classList.toggle('on', on); if (live === 'touch') b.setAttribute('aria-pressed', on); else b.removeAttribute('aria-pressed'); if (on) gs.scrollTo({ left: b.offsetLeft - gs.clientWidth / 2 + b.clientWidth / 2, behavior: RM ? 'auto' : 'smooth' }); } }
 // yumruk bırakılınca el önce açılır ki patlasın, sonra seçili şekle döner
 function letGo(back) { tp.pose = 'open'; if (back !== 'open') setTimeout(() => { if (tp.pose === 'open' && live === 'touch') tp.pose = back; }, 900); }
-function pick(k) { tp.pose = k === 'rings' ? 'duo' : k; tp.x = k === 'rings' ? .26 : 0; document.querySelectorAll('#gs button').forEach(b => { const on = b.dataset.g === k; b.setAttribute('aria-pressed', on); if (on) { const n = $('#gs'); n.scrollTo({ left: b.offsetLeft - n.clientWidth / 2 + b.clientWidth / 2, behavior: RM ? 'auto' : 'smooth' }); } }); }
-function openSheet() { sheet.showModal(); }
-$('#bMoves').onclick = openSheet; $('#shX').onclick = () => sheet.close(); sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
-drawHand($('#movesC'), 'two', null);
+function pick(k) { tp.pose = k === 'rings' ? 'duo' : k; tp.x = k === 'rings' ? .26 : 0; mark(k); }
 // klavye: oklar eli taşır, boşluk yumruk yapar, rakamlar şekil seçer
-addEventListener('keydown', e => { if (sheet.open || live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = tp.pose === 'fist' ? 'open' : tp.pose; tp.pose = 'fist'; e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
+addEventListener('keydown', e => { if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = tp.pose === 'fist' ? 'open' : tp.pose; tp.pose = 'fist'; e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
 addEventListener('keyup', e => { if (e.key === ' ' && tp.bk) { letGo(tp.bk); tp.bk = null; } });
+// arama gelmesi gibi bir kesintide kamera kapanırsa oyun kendiliğinden yeniden açar; açamazsa girişe döner
+let reT = -1e9; async function reCam() { const n = performance.now(); if (n - reT < 3000) return; reT = n; await goCam(); if (!$('#introE').hidden) $('#bBack').onclick(); }
 async function goCam() {
   snd.start(); $('#goCam').disabled = true; $('#goCam').textContent = 'Kamera açılıyor';
-  try { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } }); video.srcObject = s; await video.play(); }
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } }); video.srcObject = s; s.getVideoTracks()[0].onended = () => { if (live === 'cam' && !document.hidden) reCam(); }; await video.play(); }
   catch (e) { const no = e && e.name === 'NotAllowedError', p = $('#introE'); p.textContent = no ? 'Kamera izni kapalı. Adres çubuğundaki site ayarlarından Kamera iznini aç, sonra yeniden dene. İstersen dokunarak da oynayabilirsin.' : e && e.name === 'NotFoundError' ? 'Bu cihazda kamera bulunamadı. Dokunarak oynayabilirsin.' : 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir; onu kapatıp yeniden dene. (' + (e && e.name || e) + ')'; p.hidden = false; $('#goCam').disabled = false; $('#goCam').textContent = 'Yeniden dene'; return; }
   $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; $('#introE').hidden = true;
   enter('cam'); trk.start(); status();
 }
-function enter(m) { live = m; document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); restT = 0; lostT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, ısınsın. Bırak, patlasın.', 5000); } }
+function enter(m) { live = m; mark('none'); document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); lostT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, ısınsın. Bırak, patlasın.', 5000); } }
 $('#goCam').onclick = goCam; $('#goTouch').onclick = () => { snd.start(); enter('touch'); };
 $('#bSnd').onclick = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); };
 $('#bBack').onclick = () => { trk.stop(); if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; } live = 'demo'; demoT = 0; tp.x = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
@@ -272,15 +262,14 @@ cvs.addEventListener('pointerdown', e => { if (live !== 'touch') return; pd = { 
 addEventListener('pointermove', e => { if (!pd) return; pd.m += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); tp.x = Math.max(-.32, Math.min(.32, (e.clientX / innerWidth - .5))); tp.y = Math.max(-.2, Math.min(.27, (.5 - e.clientY / innerHeight) * .7)); });
 const up = () => { if (!pd) return; clearTimeout(pd.t); if (pd.f) letGo(pd.back); pd = null; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
 const diag = () => `TAARRUZ ${VER} · ${new Date().toLocaleString('tr-TR')}\n${navigator.userAgent}\nekran ${innerWidth}×${innerHeight} · oran ${dpr} · ${E.info()}\n${fps.toFixed(0)} fps · ${E.count} parçacık · basamak ${lv}${locked ? ' sabit' : ''} · takılma %${jank.toFixed(1)} · en uzun kare ${worst.toFixed(0)} ms · işlemci ${cpu.toFixed(1)} ms\nel: ${trk.state} · ${trk.mode} · ${trk.rate.toFixed(0)}/sn · ${trk.ms.toFixed(0)} ms · kopma ${trk.gaps || 0} · elliyken ${trk.msH.toFixed(0)} ms · en uzun ${trk.maxH.toFixed(0)} ms · yeniden bulma ${trk.again} · hafifletme ${hTry ? 'deneniyor' : hOff ? 'işe yaramadı' : '-'} · kare alma ${trk.grab.toFixed(1)} ms · ${trk.found}/${trk.reads} bulundu · iki el ${trk.two || 0} · video ${video.videoWidth}×${video.videoHeight}\navuç yukarı ${h[0].up.toFixed(2)} · yüz ${h[0].face.toFixed(2)} · son: ${glog.join(' ')}\nses ${snd.state} · hata: ${trk.err || loop.e || 'yok'}`;
-// tanı raporu yanlışlıkla kopyalanmasın: kutuya bir saniye basılı tutmak gerekir
+// tanı raporu: giriş ekranında oyunun adına basılı tutunca kopyalanır
 const copyDiag = async () => { const d = diag(); try { await navigator.clipboard.writeText(d); msg('Tanı raporu kopyalandı', 2500); } catch (e) { msg(d, 15000); } };
-$('#bDiag').onclick = () => { sheet.close(); copyDiag(); };
-$('#miniB').addEventListener('pointerdown', () => { $('#miniB').dataset.t = performance.now(); }); $('#miniB').addEventListener('click', async () => { if (performance.now() - +$('#miniB').dataset.t < 700) return; copyDiag(); });
+{ const t = $('h1'); let t0 = 0; t.addEventListener('pointerdown', () => { t0 = performance.now(); }); t.addEventListener('click', () => { if (performance.now() - t0 > 600) copyDiag(); }); t.addEventListener('contextmenu', e => e.preventDefault()); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { E.resize(); settle = 1; }, 150); });
-document.addEventListener('visibilitychange', () => { snd.suspend(document.hidden); if (!document.hidden && live === 'cam') video.play().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { snd.suspend(document.hidden); if (!document.hidden && live === 'cam') { const k = video.srcObject && video.srcObject.getVideoTracks()[0]; if (!k || k.readyState === 'ended') reCam(); else video.play().catch(() => {}); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 let lock; document.addEventListener('pointerup', async () => { try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {} });
 if ('serviceWorker' in navigator && !TEST) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-window.__t = { st, E, trk, snd, tp, diag, step, POSE, burst, ui, tried, ask, openSheet, get shape() { return shape; }, get want() { return want; }, get gest() { return gest; }, get charge() { return Math.max(h[0].charge, h[1].charge); }, get h() { return h; }, get live() { return live; }, set live(v) { live = v; }, frame(n, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); ui(performance.now()); E.render(st); E.gl.finish(); } };
+window.__t = { st, E, trk, snd, tp, diag, step, POSE, burst, ui, ask, get shape() { return shape; }, get want() { return want; }, get gest() { return gest; }, get charge() { return Math.max(h[0].charge, h[1].charge); }, get h() { return h; }, get live() { return live; }, set live(v) { live = v; }, frame(n, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); ui(performance.now()); E.render(st); E.gl.finish(); } };
 if (!TEST) { requestAnimationFrame(loop); setTimeout(() => trk.boot(), 1200); }
 document.body.classList.add('ready');
