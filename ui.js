@@ -1,4 +1,4 @@
-// Arayüz: hareket listesi, oyunun kendi el iskeletinden çizilen hareketli eller ve bulunan şekilleri tutan takımyıldız.
+// Arayüz: hareket listesi ve oyunun kendi el iskeletinden çizilen eller.
 import { buildPose, POSE } from './hand.js';
 
 // Sıra, kolaydan zora öneri sırasıdır. ad: şeklin adı, el: nasıl yapılır
@@ -48,16 +48,4 @@ export function drawHand(c, k, t, ink = '#f2f0f4') {
   if (k === 'open' && t !== null) ox += Math.sin(t * 2.1) * W * .03;
   const m = k === 'ice' ? (t === null ? -1 : Math.cos(Math.PI * g)) : 1;
   hand(x, P, ox, oy - (k === 'ball' ? H * .06 * g : 0), sc, Math.abs(m) < .12 ? .12 * Math.sign(m || 1) : m, k === 'ball' ? -1.12 * g : 0, k === 'pinch' ? .3 : .12, k === 'thumb' ? -.85 * g : 0, ink, gap, k === 'ice' && m < 0);
-}
-
-// ---- takımyıldız: 13 yıldız bir el çizer
-const SP = buildPose([0, .02, .02, .02, .04, 0]), ST = [0, 2, 4, 5, 8, 9, 12, 13, 16, 17, 20, 6, 10], LN = [[0, 2], [2, 4], [0, 5], [5, 6], [6, 8], [0, 9], [9, 10], [10, 12], [0, 13], [13, 16], [0, 17], [17, 20]];
-const KEY = 'taarruz-yildiz'; let lit = {}; try { lit = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-export const found = { has: k => !!lit[k], get n() { return SHAPES.filter(s => lit[s.k]).length; }, add(k) { if (lit[k] || !byKey[k]) return false; lit[k] = 1; try { localStorage.setItem(KEY, JSON.stringify(lit)); } catch (e) {} return true; }, clear() { lit = {}; try { localStorage.removeItem(KEY); } catch (e) {} } };
-export function drawStars(c, pop, k) {
-  const x = c.getContext('2d'), W = c.width, H = c.height, s = H * 4.35, u = H / 100, at = j => { const f = j ? (j - 1) >> 2 : 0, n = j ? (j - 1) % 4 : 0; return [W * .53 + (SP[j][0] + [-.006, -.007, 0, .008, .017][f] * n * .8) * s * 1.12, H * .95 - SP[j][1] * s]; }; x.clearRect(0, 0, W, H); x.lineCap = 'round';
-  const on = j => { const i = ST.indexOf(j); return i >= 0 && lit[SHAPES[i].k]; };
-  x.strokeStyle = 'rgba(242,240,244,.10)'; x.lineJoin = 'round'; x.lineWidth = 9 * u; for (const f of [[0, 2, 4], [0, 5, 8], [0, 9, 12], [0, 13, 16], [0, 17, 20]]) { x.beginPath(); f.forEach((j, n) => n ? x.lineTo(...at(j)) : x.moveTo(...at(j))); x.stroke(); }
-  for (const [a, b] of LN) { const A = at(a), B = at(b), o = on(a) && on(b); x.strokeStyle = o ? 'rgba(242,240,244,.75)' : 'rgba(242,240,244,.20)'; x.lineWidth = o ? 1.8 * u : 1.3 * u; x.beginPath(); x.moveTo(...A); x.lineTo(...B); x.stroke(); }
-  ST.forEach((j, i) => { const [a, b] = at(j), o = lit[SHAPES[i].k], big = k === SHAPES[i].k ? pop : 0; x.fillStyle = o ? '#fff' : 'rgba(242,240,244,.42)'; x.beginPath(); x.arc(a, b, (o ? 4.2 : 2.4) * u, 0, 7); x.fill(); if (big > .01) { x.strokeStyle = `rgba(255,255,255,${big})`; x.lineWidth = 2 * u; x.beginPath(); x.arc(a, b, (5 + 22 * (1 - big)) * u, 0, 7); x.stroke(); } });
 }

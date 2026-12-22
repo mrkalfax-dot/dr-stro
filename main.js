@@ -1,5 +1,5 @@
 import { createEngine } from './engine.js';
-import { SHAPES, byKey, drawHand, drawStars, found } from './ui.js';
+import { SHAPES, byKey, drawHand } from './ui.js';
 import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
 import { createSound } from './sound.js';
 const VER = 'v108', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
@@ -210,7 +210,7 @@ setInterval(() => { const o = h[0], v = Math.hypot(...o.vel) / (st.S * .083); tr
 function loop(t) {
   requestAnimationFrame(loop); if (document.hidden) { lastT = t; return; } const d = Math.min(100, t - lastT || 16); lastT = t;
   sd = d < sd * 1.5 && d > sd * .5 ? sd + (d - sd) * .12 : d; const c0 = performance.now(); // küçük zamanlama titremeleri harekete yansımasın
-  try { step(Math.min(sd / 1000, .034)); E.render(st); if (shotGo) shoot(); ui(t); if ((loop.n = (loop.n || 0) + 1) % 8 === 0) mini(); } catch (e) { if (!loop.e) { loop.e = String(e.message || e); console.error(e); } }
+  try { step(Math.min(sd / 1000, .034)); E.render(st); ui(t); if ((loop.n = (loop.n || 0) + 1) % 8 === 0) mini(); } catch (e) { if (!loop.e) { loop.e = String(e.message || e); console.error(e); } }
   if (d < sd * .5 || d >= sd * 1.5) sd = 16.7; cpu += (performance.now() - c0 - cpu) * .05; govern(d);
 }
 
@@ -219,20 +219,16 @@ const mc = $('#mini'), mx = mc.getContext('2d'), BN = [[0, 1, 2, 3, 4], [0, 5, 6
 function mini() { if (live !== 'cam') return; const w = mc.width, hh = mc.height, L = h.filter(o => o.raw && handHere(o)), ok = L.length; mx.clearRect(0, 0, w, hh); $('#miniT').textContent = !trk.isReady() ? 'hazırlanıyor' : ok ? (ok > 1 ? 'iki el' : 'el görülüyor') : 'el yok'; $('#miniB').classList.toggle('ok', !!ok); if (!ok) return;
   mx.lineWidth = 3; mx.lineCap = mx.lineJoin = 'round'; mx.strokeStyle = 'rgba(255,255,255,.85)'; const a = trk.aspect(), k = Math.min(w / a, hh), ox = (w - k * a) / 2, oy = (hh - k) / 2; for (const { raw } of L) for (const b of BN) { mx.beginPath(); b.forEach((i, n) => { const x = ox + (1 - raw[i].x) * k * a, y = oy + raw[i].y * k; n ? mx.lineTo(x, y) : mx.moveTo(x, y); }); mx.stroke(); } }
 // ---- arayüz: şeklin adı, sıradaki hareketin çizimi, elin kameradaki durumu
-const cap = $('#cap'), hint = $('#hint'), hc = $('#hintC'), stars = $('#stars');
-let shape = 'none', shT = 0, want = null, wantT = 0, restT = 0, lostT = 0, durT = 0, dur = '', pop = 0, popK = '', full13 = found.n === 13, okT = 0, pinned = false;
+const hint = $('#hint'), hc = $('#hintC'), tried = new Set();
+let shape = 'none', shT = 0, want = null, wantT = 0, restT = 0, lostT = 0, durT = 0, dur = '', okT = 0, pinned = false;
 function onShape(k, v, dt) { if (k !== shape) { shape = k; shT = 0; } else shT += dt; if (live === 'demo') return; if (k !== 'none' && k !== 'fist' && v > .82 && shT > .35) discover(k); }
 function discover(k) {
-  if (live === 'demo') return; if (want === k && !okT) { okT = 1.5; hint.classList.add('ok'); $('#hintT').textContent = byKey[k].ad; }
-  if (!found.add(k)) return; pop = 1; popK = k; if (k !== 'fist') snd.bell(); $('#starN').textContent = found.n + '/13'; stars.parentNode.setAttribute('aria-label', found.n + '/13 şekil bulundu, hareketleri aç');
-  if (found.n === 13 && !full13) { full13 = true; setTimeout(() => msg('Takımyıldız tamamlandı. On üç şeklin hepsini buldun.', 5000), 1600); }
+  if (live === 'demo') return; if (want === k && !okT) { okT = 1.5; hint.classList.add('ok'); }
+  tried.add(k);
 }
-function ask(k, pin) { want = k; wantT = 0; okT = 0; pinned = !!pin; hint.classList.remove('ok'); if (k) { $('#hintT').textContent = byKey[k].el; hint.classList.add('on'); } else hint.classList.remove('on'); }
+function ask(k, pin) { want = k; wantT = 0; okT = 0; pinned = !!pin; hint.classList.remove('ok'); if (k) { $('#hintT').textContent = byKey[k].el; /* yalnız ekran okuyucuya */ hint.classList.add('on'); } else hint.classList.remove('on'); }
 let uiL = 0;
 function ui(t) { const dt = Math.min(.2, (t - uiL) / 1000); uiL = t; if (live === 'demo') return;
-  // ad: şekil belirince görünür, sonra sahneyi rahat bırakır
-  const name = shape !== 'none' && shT > .25 && shT < 3.2 && !okT ? byKey[shape].ad : ''; if (name && cap.textContent !== name) cap.textContent = name; cap.classList.toggle('on', !!name && !shotT);
-  if (pop > 0 || uiL - drawStars.l > 900) { drawStars(stars, pop, popK); drawStars.l = uiL; pop = Math.max(0, pop - dt * .9); }
   if (live !== 'cam') return;
   const a = h[0], seen = a.here && a.raw; lostT = seen ? 0 : lostT + dt; let b = '';
   if (trk.isReady()) { if (!seen) b = lostT > 9 ? 'Elini göremiyorum. Işığa dön, avucunu aç.' : lostT > 1.2 ? 'Elini kameraya göster' : ''; else if (a.ap > .66) b = 'Elini biraz uzaklaştır'; else if (a.ap < .12) b = 'Elini biraz yaklaştır'; else if (a.edge > 3 && !h[1].here) b = 'Elini ortaya getir'; }
@@ -241,28 +237,22 @@ function ui(t) { const dt = Math.min(.2, (t - uiL) / 1000); uiL = t; if (live ==
   // sıradaki hareket: oyuncu bir süre aynı şeyi yapınca, denemediği en kolay hareket gösterilir
   if (okT > 0) { okT -= dt; if (okT <= 0) { ask(null); restT = 0; } }
   else if (want) { wantT += dt; if (wantT > (pinned ? 40 : 12)) { ask(null); restT = -8; } }
-  else if (seen && !drift && !$('#sheet').open) { restT += dt; if (restT > (found.n ? 7 : 1.5)) { const n = SHAPES.find(x => !found.has(x.k) && x.k !== skip); if (n) { skip = n.k; ask(n.k); } restT = 0; } }
+  else if (seen && !drift && !$('#sheet').open) { restT += dt; if (restT > (tried.size ? 7 : 1.5)) { const n = SHAPES.find(x => !tried.has(x.k) && x.k !== skip); if (n) { skip = n.k; ask(n.k); } restT = 0; } }
   hint.classList.toggle('hid', !!b && !seen); if (want && hint.classList.contains('on')) drawHand(hc, want, okT ? null : wantT);
 }
-let skip = ''; drawStars.l = -1e9;
+let skip = '';
 function status() { if (live === 'cam' && trk.state === 'hata') msg('El okuma açılamadı. Geri dönüp dokunarak oynayabilirsin. (' + trk.err.slice(0, 60) + ')', 9000); }
-// ---- fotoğraf: üçten geriye sayar ki iki elin de serbest kalsın
-let shotT = 0, shotGo = false;
-$('#bShot').onclick = () => { if (shotT) return; shotT = 3; const n = $('#count'), tick = () => { if (shotT > 0) { n.textContent = shotT; n.classList.add('on'); snd.star(); shotT--; if (!shotT) shotT = -1; setTimeout(tick, 900); } else { n.classList.remove('on'); shotGo = true; } }; live === 'touch' ? (shotT = -1, shotGo = true) : tick(); };
-function shoot() { shotGo = false; cvs.toBlob(async b => { shotT = 0; if (!b) { msg('Fotoğraf çekilemedi. Bir daha dene.', 3000); return; } const f = new File([b], 'taarruz.jpg', { type: 'image/jpeg' }); $('#flash').animate([{ opacity: .7 }, { opacity: 0 }], 450);
-  const u = URL.createObjectURL(b), P = $('#photo'); $('#photoI').src = u; P.classList.add('on'); clearTimeout(shoot.t); const end = () => { P.classList.remove('on'); setTimeout(() => URL.revokeObjectURL(u), 6000); }; shoot.t = setTimeout(end, 14000);
-  $('#photoS').onclick = async () => { try { if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); end(); return; } } catch (e) { if (e && e.name === 'AbortError') return; } const a = document.createElement('a'); a.href = u; a.download = 'taarruz.jpg'; a.click(); end(); }; $('#photoX').onclick = end; }, 'image/jpeg', .93); }
 // ---- hareketler sayfası ve dokunma kipinin şeridi
-const sheet = $('#sheet'), tiles = []; let tileT = 0;
-for (const s of SHAPES) { const mk = (box, sz) => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'); b.type = 'button'; b.dataset.g = s.k; c.width = c.height = sz; c.setAttribute('aria-hidden', 'true'); n.textContent = s.ad; b.append(c, n); box.append(b); drawHand(c, s.k, null); return [b, c]; };
-  const [b, c] = mk($('#grid'), 192), p = document.createElement('span'); p.textContent = s.el; b.append(p); tiles.push([b, c, s.k]); b.onclick = () => { sheet.close(); if (live === 'touch') pick(s.k); else ask(s.k, true); };
-  const [r] = mk($('#gs'), 112); r.onclick = () => pick(s.k); }
+const sheet = $('#sheet');
+for (const s of SHAPES) { const mk = (box, sz) => { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.dataset.g = s.k; b.setAttribute('aria-label', s.el); c.width = c.height = sz; b.append(c); box.append(b); drawHand(c, s.k, null); return [b, c]; };
+  const [b] = mk($('#grid'), 220); b.onclick = () => { sheet.close(); if (live === 'touch') pick(s.k); else ask(s.k, true); };
+  const [r] = mk($('#gs'), 144); r.onclick = () => pick(s.k); }
 // yumruk bırakılınca el önce açılır ki patlasın, sonra seçili şekle döner
 function letGo(back) { tp.pose = 'open'; if (back !== 'open') setTimeout(() => { if (tp.pose === 'open' && live === 'touch') tp.pose = back; }, 900); }
 function pick(k) { tp.pose = k === 'rings' ? 'duo' : k; tp.x = k === 'rings' ? .26 : 0; document.querySelectorAll('#gs button').forEach(b => { const on = b.dataset.g === k; b.setAttribute('aria-pressed', on); if (on) { const n = $('#gs'); n.scrollTo({ left: b.offsetLeft - n.clientWidth / 2 + b.clientWidth / 2, behavior: RM ? 'auto' : 'smooth' }); } }); }
-function openSheet() { for (const [b, , k] of tiles) b.classList.toggle('lit', found.has(k)); $('#shN').textContent = found.n === 13 ? 'On üç şeklin hepsini buldun.' : found.n ? `On üç şekilden ${found.n} tanesini buldun.` : 'On üç şekil var. Buldukça yıldızları yanar.'; sheet.showModal(); const go = t => { if (!sheet.open) return; if (t - tileT > 33) { tileT = t; for (const [b, c, k] of tiles) if (b.matches(':hover,:focus-visible')) { b.t0 ??= t; drawHand(c, k, (t - b.t0) / 1000); } else if (b.t0) { b.t0 = null; drawHand(c, k, null); } } requestAnimationFrame(go); }; if (!RM) requestAnimationFrame(go); }
+function openSheet() { sheet.showModal(); }
 $('#bMoves').onclick = openSheet; $('#shX').onclick = () => sheet.close(); sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
-$('#starN').textContent = found.n + '/13'; stars.parentNode.setAttribute('aria-label', found.n + '/13 şekil bulundu, hareketleri aç');
+drawHand($('#movesC'), 'two', null);
 // klavye: oklar eli taşır, boşluk yumruk yapar, rakamlar şekil seçer
 addEventListener('keydown', e => { if (sheet.open || live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = tp.pose === 'fist' ? 'open' : tp.pose; tp.pose = 'fist'; e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
 addEventListener('keyup', e => { if (e.key === ' ' && tp.bk) { letGo(tp.bk); tp.bk = null; } });
@@ -273,10 +263,10 @@ async function goCam() {
   $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; $('#introE').hidden = true;
   enter('cam'); trk.start(); status();
 }
-function enter(m) { live = m; document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); restT = 0; lostT = 0; shape = 'none'; drawStars.l = -1e9; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, ısınsın. Bırak, patlasın.', 5000); } }
+function enter(m) { live = m; document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); restT = 0; lostT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, ısınsın. Bırak, patlasın.', 5000); } }
 $('#goCam').onclick = goCam; $('#goTouch').onclick = () => { snd.start(); enter('touch'); };
 $('#bSnd').onclick = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); };
-$('#bBack').onclick = () => { trk.stop(); if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; } live = 'demo'; demoT = 0; tp.x = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); cap.classList.remove('on'); msg(''); };
+$('#bBack').onclick = () => { trk.stop(); if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; } live = 'demo'; demoT = 0; tp.x = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
 const cvs = $('#gl'); let pd = null;
 cvs.addEventListener('pointerdown', e => { if (live !== 'touch') return; pd = { x: e.clientX, y: e.clientY, m: 0, back: tp.pose === 'fist' ? 'open' : tp.pose }; pd.t = setTimeout(() => { if (pd && pd.m < 14) { pd.f = 1; tp.pose = 'fist'; } }, 160); });
 addEventListener('pointermove', e => { if (!pd) return; pd.m += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); tp.x = Math.max(-.32, Math.min(.32, (e.clientX / innerWidth - .5))); tp.y = Math.max(-.2, Math.min(.27, (.5 - e.clientY / innerHeight) * .7)); });
@@ -291,6 +281,6 @@ document.addEventListener('visibilitychange', () => { snd.suspend(document.hidde
 document.addEventListener('gesturestart', e => e.preventDefault());
 let lock; document.addEventListener('pointerup', async () => { try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {} });
 if ('serviceWorker' in navigator && !TEST) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-window.__t = { st, E, trk, snd, tp, diag, step, POSE, burst, ui, found, ask, openSheet, get shape() { return shape; }, get want() { return want; }, get gest() { return gest; }, get charge() { return Math.max(h[0].charge, h[1].charge); }, get h() { return h; }, get live() { return live; }, set live(v) { live = v; }, frame(n, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); ui(performance.now()); E.render(st); E.gl.finish(); } };
+window.__t = { st, E, trk, snd, tp, diag, step, POSE, burst, ui, tried, ask, openSheet, get shape() { return shape; }, get want() { return want; }, get gest() { return gest; }, get charge() { return Math.max(h[0].charge, h[1].charge); }, get h() { return h; }, get live() { return live; }, set live(v) { live = v; }, frame(n, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); ui(performance.now()); E.render(st); E.gl.finish(); } };
 if (!TEST) { requestAnimationFrame(loop); setTimeout(() => trk.boot(), 1200); }
 document.body.classList.add('ready');
