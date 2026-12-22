@@ -21,7 +21,7 @@ export function createEngine(canvas, opt) {
     return { p, u, a: k => gl.getAttribLocation(p, k) };
   }
   const P = { sim: prog(SH.SIM, SH.NOP, ['oP', 'oV', 'oN']), shard: prog(SH.SHARD_V, SH.SHARD_F), deb: prog(SH.DEB_V, SH.DEB_F), bg: prog(SH.FS_V, SH.BG_F), arc: prog(SH.ARC_V, SH.ARC_F),
-    down: prog(SH.FS_V, SH.DOWN_F), dof: prog(SH.FS_V, SH.DOF_F), bright: prog(SH.FS_V, SH.BRIGHT_F), blur: prog(SH.FS_V, SH.BLUR_F), out: prog(SH.FS_V, SH.OUT_F) };
+    down: prog(SH.FS_V, SH.DOWN_F), dof: prog(SH.FS_V, SH.DOF_F), post: prog(SH.FS_V, SH.POST_F), bright: prog(SH.FS_V, SH.BRIGHT_F), blur: prog(SH.FS_V, SH.BLUR_F), out: prog(SH.FS_V, SH.OUT_F) };
 
   // ---- parçacıklar
   const N = opt.count; let drawN = N;
@@ -111,7 +111,7 @@ export function createEngine(canvas, opt) {
   const EJ = new Float32Array(126);
   function sim(s, dt) {
     const p = P.sim, u = p.u; gl.useProgram(p.p);
-    gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); gl.uniform3fv(u.uE, s.E); gl.uniform3fv(u.uEq, s.Eq); f3(u.uC2, s.C2); f3(u.uC2q, s.C2q); f3(u.uPp, s.pp); f3(u.uGust, s.gust); f3(u.uKc, s.kc); f1(u.uTwo, s.two); f1(u.uForm2, s.form2); f1(u.uHeat2, s.heat2); f1(u.uPw, s.pw); f1(u.uTor, s.tor); f1(u.uIce, s.ice); f1(u.uPop, s.pop); f3(u.uBp, s.bp); f3(u.uBq, s.bq); gl.uniform4fv(u.uHit, s.hit); gl.uniform4fv(u.uJT, s.jt); gl.uniform4fv(u.uJD, s.jd); f1(u.uTf, s.tf); f1(u.uBall, s.ball); f1(u.uFly, s.fly); f1(u.uBr, s.br); f1(u.uWh, s.wh); f1(u.uRel, s.rel); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
+    gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); gl.uniform3fv(u.uE, s.E); gl.uniform3fv(u.uEq, s.Eq); f3(u.uC2, s.C2); f3(u.uC2q, s.C2q); f3(u.uPp, s.pp); f3(u.uGust, s.gust); f3(u.uKc, s.kc); f1(u.uTwo, s.two); f1(u.uForm2, s.form2); f1(u.uHeat2, s.heat2); f1(u.uPw, s.pw); f1(u.uTor, s.tor); f1(u.uIce, s.ice); f1(u.uPop, s.pop); f3(u.uBp, s.bp); f3(u.uBq, s.bq); gl.uniform4fv(u.uHit, s.hit); gl.uniform4fv(u.uJT, s.jt); gl.uniform4fv(u.uJD, s.jd); f1(u.uTf, s.tf); f1(u.uBall, s.ball); f1(u.uFly, s.fly); f1(u.uBr, s.br); f1(u.uRel, s.rel); f1(u.uMa, s.ma); f1(u.uWarp, s.warp); f1(u.uDrift, s.drift); f1(u.uDna, s.dna); f1(u.uJoin, s.join); f1(u.uJp, s.jp); f1(u.uCz, cam.dist); f1(u.uHot, s.hot); f3(u.uPn, s.pn); gl.uniform3fv(u.uFa, s.fa); gl.uniform3fv(u.uFb, s.fb); gl.uniform1i(u.uFn, s.fn); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
     f1(u.uS, s.S); f1(u.uT, s.t); f1(u.uDt, dt); f1(u.uForm, s.form); f1(u.uHeat, s.heat); f1(u.uKick, s.kick); f1(u.uHold, s.hold); f1(u.uField, s.field); f1(u.uTrailW, s.trailW); f1(u.uFloor, cam.floor); f1(u.uSpin, s.spin); f1(u.uSpeed, s.speed); f1(u.uTight, s.tight); f1(u.uWide, Math.max(cam.viewW, 4));
     const d = sets[1 - cur]; gl.bindVertexArray(sets[cur].sim); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, d.tf);
     gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, drawN); gl.endTransformFeedback();
@@ -126,11 +126,11 @@ export function createEngine(canvas, opt) {
     const mt = s.two * .5, gx = s.C[0] + (s.C2[0] - s.C[0]) * mt, gy = s.C[1] + (s.C2[1] - s.C[1]) * mt, g = project(gx + .25 * (1 - s.two), gy + .15, -1), hor = project(0, cam.floor, -5)[1];
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, W, HT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(empty); gl.useProgram(P.bg.p); let u = P.bg.u; gl.depthMask(false);
-    gl.uniform2f(u.uGl, g[0], g[1]); f1(u.uAsp, cssW / cssH); f1(u.uT, s.t); f1(u.uHeatG, s.warm); f1(u.uFlash, s.flash); f1(u.uHor, hor); f1(u.uFormG, s.form); f1(u.uIceG, s.ice * (1 - s.warm)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
-    const td = 1 - .42 * Math.sin(Math.PI * Math.min(1, s.warm)), tint = [(.13 + s.warm * .12) * td, (.128 - s.warm * .07) * td, (.155 - s.warm * .125) * td].map((v, i) => v + ([.035, .085, .125][i] - v) * s.ice * (1 - s.warm));
+    gl.uniform2f(u.uGl, g[0], g[1]); f1(u.uAsp, cssW / cssH); f1(u.uT, s.t); f1(u.uHeatG, s.warm); f1(u.uFlash, s.flash); f1(u.uHor, hor); f1(u.uFormG, s.form); f1(u.uIceG, s.ice * (1 - s.warm)); f1(u.uDeep, Math.max(s.warp, s.drift * .55)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+    const td = 1 - .42 * Math.sin(Math.PI * Math.min(1, s.warm)), tint = [(.13 + s.warm * .12) * td, (.128 - s.warm * .07) * td, (.155 - s.warm * .125) * td].map((v, i) => v + ([.035, .085, .125][i] - v) * s.ice * (1 - s.warm)).map(v => v * (1 - .8 * Math.max(s.warp, s.drift * .55)));
     const common = u => { gl.uniformMatrix4fv(u.uVP, false, cam.vp); f3(u.uCam, cam.p); f3(u.uFwd, cam.f); f3(u.uTint, tint); f1(u.uHeatG, s.warm); f1(u.uFocus, cam.focus); f1(u.uFloor, cam.floor); };
     gl.useProgram(P.shard.p); common(P.shard.u); f1(P.shard.u.uIceV, s.ice); f1(P.shard.u.uSize, opt.size * Math.sqrt(N / drawN)); gl.bindVertexArray(sets[cur].draw); gl.drawElementsInstanced(gl.TRIANGLES, 24, gl.UNSIGNED_SHORT, 0, drawN);
-    gl.useProgram(P.deb.p); u = P.deb.u; common(u); f3(u.uC, s.C); f1(u.uT, s.t); f1(u.uPush, s.push); f1(u.uForm, s.form); f1(u.uWide, Math.max(cam.viewW, 4)); f1(u.uSpin, s.spin);
+    gl.useProgram(P.deb.p); u = P.deb.u; common(u); f3(u.uC, s.C); f1(u.uT, s.t); f1(u.uPush, s.push); f1(u.uWarp, s.warp); f1(u.uCz, cam.dist); f1(u.uForm, s.form); f1(u.uWide, Math.max(cam.viewW, 4)); f1(u.uSpin, s.spin);
     for (const d of debs) { gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.c, gl.UNSIGNED_SHORT, 0, d.n); }
     if (s.arcN) { gl.bindBuffer(gl.ARRAY_BUFFER, bArc); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.arc.subarray(0, s.arcN * 4)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.useProgram(P.arc.p); gl.uniformMatrix4fv(P.arc.u.uVP, false, cam.vp); f3(P.arc.u.uCol, s.warm > .3 ? [1.6, .9, .45] : [1.1, 1.2, 1.7]); gl.bindVertexArray(arcV); gl.drawArrays(gl.TRIANGLES, 0, s.arcN); gl.disable(gl.BLEND); gl.depthMask(true); }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.main.f); gl.blitFramebuffer(0, 0, W, HT, 0, 0, W, HT, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -139,10 +139,11 @@ export function createEngine(canvas, opt) {
     pass(P.down, T.half, [T.main], u => gl.uniform2f(u.px, 1 / W, 1 / HT));
     pass(P.dof, T.dof, [T.half], u => { gl.uniform2f(u.px, 1 / T.half.w, 1 / T.half.h); f1(u.uR, T.half.h * .020); });
     pass(P.bright, T.q1, [T.half]);
+    pass(P.post, T.half, [T.dof], u => { gl.uniform2f(u.px, 1 / T.half.w, 1 / T.half.h); f1(u.uR, T.half.h * .020); });
     pass(P.blur, T.q2, [T.q1], u => gl.uniform2f(u.d, 1 / T.q1.w, 0)); pass(P.blur, T.q1, [T.q2], u => gl.uniform2f(u.d, 0, 1 / T.q1.h));
     pass(P.down, T.e1, [T.q1], u => gl.uniform2f(u.px, 1 / T.q1.w, 1 / T.q1.h));
     pass(P.blur, T.e2, [T.e1], u => gl.uniform2f(u.d, 1.2 / T.e1.w, 0)); pass(P.blur, T.e1, [T.e2], u => gl.uniform2f(u.d, 0, 1.2 / T.e1.h));
-    pass(P.out, null, [T.main, T.dof, T.q1, T.e1], u => { ['a', 'b', 'c1', 'c2'].forEach((k, i) => gl.uniform1i(u[k], i)); f1(u.uT, s.t); f1(u.uAsp, cssW / cssH); f1(u.uAb, s.ab); });
+    pass(P.out, null, [T.main, T.half, T.q1, T.e1], u => { ['a', 'b', 'c1', 'c2'].forEach((k, i) => gl.uniform1i(u[k], i)); f1(u.uT, s.t); f1(u.uAsp, cssW / cssH); f1(u.uAb, s.ab); });
   }
   resize();
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
