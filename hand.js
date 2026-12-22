@@ -45,7 +45,7 @@ export function createTracker(video, on) {
   function boot() {
     if (w || main) return; T.state = 'yükleniyor';
     try {
-      w = new Worker('hand-worker.js?v=107'); T.mode = 'ayrı';
+      w = new Worker('hand-worker.js?v=108'); T.mode = 'ayrı';
       w.onmessage = e => { const d = e.data; if (d.type === 'ready') { ready = true; T.state = 'hazır'; on(null); } else if (d.type === 'fail') { T.err = d.err; fallback(); } else res(d); };
       w.onerror = e => { T.err = e.message || 'işçi açılamadı'; fallback(); };
       w.postMessage({ type: 'init', base });
