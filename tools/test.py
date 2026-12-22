@@ -44,14 +44,14 @@ async def main():
         await g.wait_for_timeout(250)
         if await g.evaluate('__t.trk.reads>5'): break
       L = await g.evaluate("""async()=>{const o=[],t0=performance.now();let p='';while(performance.now()-t0<21000){const s=__t.st,k=s.ball>.5?'gezegen':__t.charge>.3?'sıcak':__t.gest;if(k!==p&&k!=='none'){o.push(k);p=k}await new Promise(r=>requestAnimationFrame(r))}return o}""")
-      S = ' '.join(L); ck('gerçek el: avuç yukarı, gezegen', S.count('gezegen') in (2, 3), S); ck('gerçek yumruk ısınıyor', 'fist sıcak' in S); ck('gevşek el başka hareket sanılmıyor', not set(L) & {'thumb', 'pinch', 'horns', 'two', 'three', 'point'} and 'rest' in L); await b3.close()
+      S = ' '.join(L); ck('gerçek el: avuç yukarı, gezegen', S.count('gezegen') in (2, 3), S); ck('gerçek yumruk ısınıyor', 'fist sıcak' in S); ck('gevşek el başka hareket sanılmıyor', not set(L) & {'thumb', 'pinch', 'horns', 'two', 'three', 'four', 'point'} and 'rest' in L); await b3.close()
     g = await page(U + '?test&s=.5&n=6000'); await g.click('#goTouch')
-    for q in ('open', 'fist', 'point', 'two', 'horns', 'pinch', 'three', 'thumb'):
+    for q in ('open', 'fist', 'point', 'two', 'horns', 'pinch', 'three', 'four', 'thumb'):
       await g.evaluate(f"__t.tp.pose='{q}';__t.frame(90)"); ck('poz ' + q, await g.evaluate('__t.gest') == q)
       ck('  tanıma ' + q, await g.evaluate(f"import('./hand.js').then(H=>H.classify(H.buildPose(H.POSE.{q})))") == q)
     await g.evaluate("__t.tp.pose='open';__t.frame(150)"); ck('büyü halkası', await g.evaluate('__t.st.ma>.95'))
     red = "(()=>{const P=__t.E.read();let n=0;for(let i=3;i<P.length;i+=4)if(P[i]>.08)n++;return n})()"
-    for q in ('open', 'point', 'two', 'horns', 'pinch', 'three', 'thumb', 'ice', 'duo'):
+    for q in ('open', 'point', 'two', 'horns', 'pinch', 'three', 'four', 'thumb', 'ice', 'duo'):
       await g.evaluate(f"__t.tp.pose='{q}';__t.frame(170)"); n = await g.evaluate(red); ck('kızıl parçacık yok: ' + q, n == 0, n)
     await g.evaluate("__t.tp.pose='thumb';__t.frame(120)"); ck('uzay yolculuğu', await g.evaluate('__t.st.warp>.9'))
     await g.evaluate("__t.tp.pose='ball';__t.frame(170)"); ck('gezegen doğuyor', await g.evaluate('__t.st.ball>.95')); n = await g.evaluate(red); ck('gezegende kızıl yok', n == 0, n)
@@ -62,14 +62,18 @@ async def main():
     await g.evaluate("__t.tp.x=0;__t.tp.pose='duo';__t.tp.dp=0;__t.frame(200)"); ck('iki el: sarmal zincir', await g.evaluate('__t.st.two>.95&&__t.st.form2===1&&__t.st.dna>.95&&__t.st.join<.05'))
     for q, want in (('point', '1-1'), ('thumb', '0-0')):
       await g.evaluate(f"__t.tp.dp='{q}';__t.frame(90)"); r = await g.evaluate('[__t.st.fk,__t.st.fn,__t.st.dna]'); ck('iki elde yalnız ' + q, r[0] == want and r[1] == 1 and r[2] < .05, r)
-    await g.evaluate("__t.tp.dp=0;__t.frame(60);__t.tp.x=.3;__t.frame(170)"); r = await g.evaluate('[__t.st.join,__t.st.jp,__t.st.gap]'); ck('avuçlar birleşince halkalar', r[0] > .9 and r[1] > .8, r)
-    r = await g.evaluate("(()=>{let h=0;for(let i=0;i<90;i++){__t.tp.x=Math.max(0,.3-i*.006);__t.step(1/60);h|=__t.st.rel<.15}return [h,__t.st.hot,__t.st.join]})()"); ck('ayrılınca büyü gibi patlıyor', r[0] == 1 and r[1] == 0, r)
+    await g.evaluate("__t.tp.dp=0;__t.frame(60)")
+    r = await g.evaluate("(()=>{const o=[];for(const x of [0,.05,.09,.13,.17,.26]){__t.tp.x=x;__t.frame(110);o.push(+__t.st.join.toFixed(2))}return o})()"); ck('yaklaştıkça zincir halkaya dönüşüyor', all(a <= b for a, b in zip(r, r[1:])) and r[0] < .05 and r[-1] > .95 and sum(.05 < x < .95 for x in r) >= 1, r)
+    r = await g.evaluate("(()=>{let m=1,d=0,p=__t.st.join;for(let i=0;i<150;i++){__t.tp.x=.26-Math.min(.26,i*.0024);__t.step(1/60);m=Math.min(m,__t.st.rel);d=Math.max(d,Math.abs(__t.st.join-p));p=__t.st.join}__t.frame(60);return [m,d,__t.st.join]})()"); ck('yavaş ayrılınca yumuşakça zincire dönüyor', r[0] > .9 and r[1] < .06 and r[2] < .05, r)
+    await g.evaluate("__t.tp.x=.3;__t.frame(200)"); r = await g.evaluate("(()=>{let h=0;for(let i=0;i<40;i++){__t.tp.x=Math.max(0,.3-i*.02);__t.step(1/60);h|=__t.st.rel<.15}return [h,__t.st.hot]})()"); ck('hızlı ayrılınca patlıyor', r == [1, 0], r)
+    await g.evaluate("__t.tp.x=0;__t.tp.pose='four';__t.frame(200)"); ck('dört parmak: galaksi', await g.evaluate('__t.st.gal>.95&&__t.st.ma===0'))
+    await g.evaluate("__t.tp.pose='two';__t.frame(200)"); ck('iki parmak: sonsuzluk', await g.evaluate('__t.st.inf>.95&&__t.st.gal===0'))
     await g.evaluate("__t.tp.pose='ice';__t.frame(160)"); ck('buz ve tek ele dönüş', await g.evaluate('__t.st.ice>.9&&__t.st.two<.01'))
     await g.evaluate("__t.tp.pose='open';__t.frame(60);__t.tp.pose='fist';__t.frame(130);__t.tp.pose='open';__t.frame(4)"); ck('yumruk açılınca patlıyor', await g.evaluate('__t.st.hold<.2&&__t.charge===0'))
     await g.evaluate('__t.frame(45)'); ck('hemen toplanmıyor, süzülüyor', await g.evaluate('__t.st.hold===0&&__t.st.drift>.5'))
     r = await g.evaluate("(()=>{__t.tp.pose='fist';let a=0,b=0;for(let i=1;i<200;i++){__t.step(1/60);if(!a&&__t.st.hold>0)a=i;if(!b&&__t.st.hold===1){b=i;break}}return [a/60,(b-a)/60]})()"); ck('emin olunca 1,02 saniyede toplanıyor', .0 < r[0] < .3 and .9 < r[1] < 1.1, r)
     await g.evaluate('__t.frame(60)'); ck('el yeniden sağlam', await g.evaluate("(()=>{const P=__t.E.read(),C=__t.st.C;let n=0;for(let i=0;i<P.length;i+=4)if(Math.hypot(P[i]-C[0],P[i+1]-C[1],P[i+2]-C[2])<2.6)n++;return n/(P.length/4)})()") > .4)
-    a = await g.evaluate("""async()=>{const {createSound}=await import('./sound.js');const c=new OfflineAudioContext(2,44100*4,44100),s=createSound();s.test(c);s.tick(1,1,1);s.boom(1);s.zap();s.rise();s.suck();s.pop();s.glass();s.star();const d=(await c.startRendering()).getChannelData(0);let p=0,r=0;for(const v of d){p=Math.max(p,Math.abs(v));r+=v*v}return [p,Math.sqrt(r/d.length)]}"""); ck('ses var ve kırpmıyor', a[1] > .01 and a[0] < 1, a)
+    a = await g.evaluate("""async()=>{const {createSound}=await import('./sound.js');const c=new OfflineAudioContext(2,44100*4,44100),s=createSound();s.test(c);s.tick(1,{});s.boom(1);s.rise();s.pop();s.bell();s.star();s.pluck(2);const d=(await c.startRendering()).getChannelData(0);let p=0,r=0;for(const v of d){p=Math.max(p,Math.abs(v));r+=v*v}return [p,Math.sqrt(r/d.length)]}"""); ck('ses var ve kırpmıyor', a[1] > .01 and a[0] < 1, a)
     g = await page(U + '?s=.4&n=3000'); await g.wait_for_timeout(4000); ck('normal döngü dönüyor', await g.evaluate('__t.st.t>.3'), await g.evaluate('__t.st.t'))
     g = await page(U + '?s=.3&n=2000'); await g.click('#goCam')
     for _ in range(60):

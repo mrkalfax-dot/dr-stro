@@ -48,7 +48,7 @@ export const SIM = H + HAND + `
 in vec4 aP,aV,aN,aS,aH;
 out vec4 oP,oV,oN;
 uniform float uT,uDt,uForm,uHeat,uKick,uHold,uField,uTrailW,uFloor,uSpin,uSpeed,uTight,uCount,uWide;
-uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; uniform float uTf,uBall,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot; uniform vec3 uPr,uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
+uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; uniform float uTf,uBall,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot,uGal,uInf,uMor; uniform vec3 uPr,uFc,uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
 vec3 flow(vec3 p,float t){return vec3(sin(p.y*1.9+t)+cos(p.z*2.3-t*.7),sin(p.z*2.1+t*1.1)+cos(p.x*1.7+t*.6),sin(p.x*2.2-t*.9)+cos(p.y*1.8+t*.8));}
 float hsh(float x){return fract(sin(x*91.17)*4371.3);}
 // çizgi: yaşa göre geçmiş; 0 parmak ucu, 1 kuyruğun sonu
@@ -144,6 +144,19 @@ void main(){
       vec3 f=vec3(uC.x+sin(uT*1.2+k*3.)*.20*(1.-k)+cos(an)*R, uFloor+k*top, uC.z*.5+sin(an)*R)+jit*2.;
       a=mix(a,f,uTor);
     }
+    // dört parmak: dört kollu galaksi. Çekirdek parlak ve şişkin, kollar dışa doğru incelir; içi hızlı, dışı yavaş döner
+    if(uGal>.001){
+      float us=uS*.083, q=aS.y, core=step(aS.w,.20), r=core>.5?.42*pow(q,.8):.22+1.62*pow(q,.85), arm=floor(aS.x*4.), sc=(aS.z+fract(aS.z*13.7)-1.); sc=sign(sc)*pow(abs(sc),1.7);
+      float an=core>.5?aS.x*6.2832*7.+uT*.9:arm*1.5708+2.35*log(1.+r*2.2)+sc*(.62-.18*r)-uT*.42-uSpin*.10; float hz=(core>.5?.20*(1.-q):.055)*(fract(aS.x*41.3)-.5)*2.+.05*sin(r*4.-uT*1.4);
+      vec3 gn=normalize(vec3(.20+.10*sin(uT*.31),.80,.62+.10*cos(uT*.27))), g1=normalize(cross(gn,vec3(0.,0.,1.))), g2=cross(gn,g1);
+      a=mix(a,uFc+((cos(an)*g1+sin(an)*g2)*r+gn*hz)*us*1.05*mix(.4,1.,uGal),uGal);
+    }
+    // iki parmak: sonsuzluk işareti çizen, kendi üstüne bükülen şerit
+    if(uInf>.001){
+      float us=uS*.083, th=aS.x*6.2832+uT*.55, den=1.+sin(th)*sin(th); vec3 c1=vec3(cos(th)*1.18/den,sin(th)*cos(th)*1.30/den,.34*sin(th)); vec3 tn1=normalize(vec3(-sin(th),cos(2.*th)*.9,.34*cos(th))), nb=normalize(cross(tn1,vec3(0.,0.,1.))), nc=cross(tn1,nb);
+      float tw1=th*1.5+uT*.7, wd=(aS.y-.5)*.24+(aS.w>.86?(aS.z-.5)*.50:0.); vec3 f=c1+(cos(tw1)*nb+sin(tw1)*nc)*wd; float ya=.35*sin(uT*.45); f.xz=mat2(cos(ya),sin(ya),-sin(ya),cos(ya))*f.xz;
+      a=mix(a,uFc+f*us*mix(.4,1.,uInf)+jit*.4,uInf);
+    }
     // tutam: iki parmak ucunun arasında dönen yassı disk
     if(uPw>.001){
       float R=.07+.95*aS.y*aS.y, an=aS.x*6.2832+uT*1.5*pow(R,-1.1);
@@ -165,9 +178,12 @@ void main(){
         f=mix(g,f,uDna); if(uDna<.5)t=t2;
       }
       if(uJoin>.001){
-        float la=floor(aS.z*3.)-1., x=la, so=uS*.083; vec3 mc=(uC+uC2)*.5, vn=normalize(vec3(.05,.12,1.)), nn=normalize(mix(vn,dn*(dn.x<0.?-1.:1.),smoothstep(1.6,3.6,ln/so)*.78)), uu=normalize(cross(vec3(0,1,.02),nn)), v2=cross(nn,uu);
-        float sz=so*(.42+.62*uJp)*(1.-.30*abs(x)); vec4 kk=vec4(aS.x,aS.y,aS.z,aS.w);
-        vec3 g=mand(kk,mc+dn*x*ln*.30+vn*.25*so*(1.-smoothstep(1.6,3.,ln/so)),nn,uu,v2,sz,uSpin*(la==0.?1.:-1.))+jit*.7; f=mix(f,g,uJoin); t=mix(t,.5,uJoin);
+        // her parçacık sırası gelince zincirden kopup kavis çizerek halkadaki yerine akar
+        float ord=fract(aS.x*7.13+aS.w*3.1)*.55+abs(t-.5)*.60, jn=smoothstep(0.,1.,clamp((uJoin*1.32-ord)/.42,0.,1.)), la=aS.z<.62?0.:aS.z<.81?-1.:1., so=uS*.083; vec3 mc=(uC+uC2)*.5, vn=normalize(vec3(.05,.12,1.)), nn=normalize(mix(vn,dn*(dn.x<0.?-1.:1.),smoothstep(1.9,3.6,ln/so)*(la==0.?.35:.80))), uu=normalize(cross(vec3(0,1,.02),nn)), v2=cross(nn,uu);
+        // ortada tek büyük halka, iki yanında ellere doğru açılan sade çemberler
+        float sz=so*(.66+.42*uJp)*(la==0.?1.:.72); vec4 kk=vec4(la==0.?aS.x:aS.x*.285,aS.y,aS.z,aS.w);
+        vec3 g=mand(kk,mc+dn*la*ln*.34+vn*.25*so*(la==0.?1.:.2),nn,uu,v2,sz,uSpin*(la==0.?1.:-1.))+jit*.6; float ar=sin(jn*3.14159), aa=uSpin*.8+aS.y*6.2832;
+        f=mix(f,g,jn)+(cos(aa)*q1+sin(aa)*q2)*ar*so*.35; t=mix(t,.5,jn);
       }
       a=mix(a,f,uTwo); bt=t*uTwo;
     }
@@ -194,7 +210,7 @@ void main(){
   vec3 to=T-p; float dist=length(to);
   float K=role<.5?95.:role<1.5?46.:28., D=role<.5?15.:role<1.5?10.5:9.;
   K*=uHold*mix(.55+.75*aS.w,1.,lock); D*=mix(.10,1.,uHold);
-  if(role<1.5) K*=mix(.32,1.,w); if(role>.5&&role<1.5){ float fs=max(max(uTor,uTwo),max(max(jw,max(uMa*.7,uWarp*1.6)),max(uTrailW,uBall*1.5))); K*=(1.+1.6*fs)*uRel; D*=(1.+.6*fs)*mix(.25,1.,uRel); }
+  if(role<1.5) K*=mix(.32,1.,w); if(role>.5&&role<1.5){ float fs=max(max(uTor,uTwo),max(max(jw,max(uMa*.7,uWarp*1.6)),max(max(uTrailW,max(uGal,uInf)),uBall*1.5))); K*=(1.+1.6*fs)*uRel; D*=(1.+.6*fs)*mix(.25,1.,uRel); }
   if(role>1.5&&uTrailW>.01&&aS.w>.25){ K*=1.+2.6*uTrailW; D*=1.+.9*uTrailW; }
   // yıldız kameraya varınca baştan başlar: uzaktaki yerine ışınlanır, geri uçmaz
   if(uWarp>.6&&role>.5&&w>.5&&to.z<-7.){ p=T; v=vec3(0,0,17.); to=vec3(0); dist=0.; }
@@ -205,6 +221,8 @@ void main(){
   acc+=cross(normalize(to+1e-4),ax)*far*min(dist,2.)*16.*(role<1.5?1.:0.);
   acc.y-=(1.-uHold)*2.4*(1.-uDrift);
   if(uDrift>.001&&role<1.5){ vec3 c=vec3(0.,.25,-2.2), o=p-c; float l=length(o*vec3(1.,.66,1.15)), R=.9+3.0*pow(aS.z,.6); acc+=uDrift*((flow(p*.9+aS.xyz*2.,uT*.55)*1.15)+cross(vec3(.12,1.,.18),o)*.55/(1.+l*.35)-normalize(o+1e-4)*(l-R)*1.5-v*.55); }
+  // biçimden biçime geçerken parçacıklar doğrudan zıplamaz, girdap gibi savrularak yer değiştirir
+  if(uMor>.01&&role>.5&&role<1.5) acc+=uMor*w*(flow(p*1.1+aS.xyz*1.5,uT*.8)*8.+cross(vec3(.1,1.,.2),p-uC)*7.);
   float ml=length(acc); if(ml>190.) acc*=190./ml;
   // kopma: hızlı el hareketinde bazı parçalar geride kalıp kuyruk olur
   float shed=smoothstep(6.,13.,uSpeed)*step(aS.w,.34)*(1.-uTrailW)*(1.-uBall);
@@ -228,7 +246,7 @@ void main(){
   float ht=role<.5?hh*crack*w*(part16*.55+.45):0.;
   if(role>.5&&role<1.5){
     float glow=max(max(uMa*(.02+.13*step(.50,aS.x)*step(aS.x,.68)),uTwo*mix(.05+.12*step(.60,aS.x)*step(.5,aS.w)*uDna,.04+.16*uJp*step(aS.z,.5),uJoin)),max(max(jw*.22,uPw*.45*(1.-smoothstep(.10,.42,length(p-uPp)))),max(uWarp*.30,uTrailW*.40*exp(-aS.y*7.))));
-    glow=mix(glow,bh<.5?.05*step(.93,aS.z):bh<1.5?.09*step(.80,aS.z)*step(aS.y,.62):.10,uBall); ht=-glow*w;
+    glow=max(glow,max(uGal*(aS.w<.20?.16*(1.-aS.y):.13*step(.80,fract(aS.z*7.7))*(1.-.6*aS.y)),uInf*.10*step(.80,aS.z))); glow=mix(glow,bh<.5?.05*step(.93,aS.z):bh<1.5?.09*step(.80,aS.z)*step(aS.y,.62):.10,uBall); ht=-glow*w;
   } else if(role>1.5) ht=-uWarp*.25*step(.35,aS.z);
   if(uDrift>.5&&role<1.5) ht=min(ht,-.45*step(.88,aS.w)*(.5+.5*sin(uT*2.3+aS.x*60.)));
   heat+=(ht-heat)*(1.-exp(-uDt*(ht>heat?5.:1.5)));
@@ -274,7 +292,7 @@ in vec3 vW,vN; in vec4 vD; in float vZ,vI; out vec4 o; uniform float uPl;
 void main(){
   vec3 V=normalize(uCam-vW), F=normalize(cross(dFdx(vW),dFdy(vW)));
   if(dot(F,V)<0.)F=-F;
-  vec3 S=dot(vN,V)<-.2?-vN:vN;
+  vec3 S=vN*mix(-1.,1.,smoothstep(-.60,.0,dot(vN,V)));
   vec3 N=normalize(mix(F,S,.62*vD.y));
   float role=vD.w, t=vD.z;
   vec3 base=role<.5?mix(vec3(.13,.125,.14),vec3(.34,.33,.36),step(.80,t)*.8+t*.25):role<1.5?mix(vec3(.30,.295,.335),vec3(.90,.89,.93),t):mix(vec3(.10,.098,.112),vec3(.66,.65,.70),smoothstep(.55,.98,t));
@@ -341,8 +359,6 @@ void main(){
   c=mix(c,fc,fl*(1.-uDeep)); c*=1.-uDeep*(.80-.45*exp(-r*r*14.)); c+=hi*uFlash*exp(-r*r*7.);
   o=vec4(c,.0);
 }`;
-export const ARC_V = H + `in vec4 aA; uniform mat4 uVP; out float vK; out float vS; void main(){vK=aA.w;gl_Position=uVP*vec4(aA.xyz,1.);}`;
-export const ARC_F = H + `in float vK; out vec4 o; uniform vec3 uCol; void main(){float e=1.-abs(fract(vK)*2.-1.);float i=floor(vK)/16.;o=vec4(uCol*(pow(e,3.)*3.2+e*.35)*i,0.);}`;
 export const DOWN_F = H + `in vec2 u; out vec4 o; uniform sampler2D a; uniform vec2 px; void main(){vec4 s=texture(a,u+px*vec2(-.5,-.5))+texture(a,u+px*vec2(.5,-.5))+texture(a,u+px*vec2(-.5,.5))+texture(a,u+px*vec2(.5,.5));o=vec4(min(s.rgb*.25,vec3(8.)),s.a*.25);}`;
 export const DOF_F = H + `in vec2 u; out vec4 o; uniform sampler2D a; uniform vec2 px; uniform float uR;
 void main(){vec4 c=texture(a,u);vec3 s=c.rgb;float w=1.,cc=c.a;
