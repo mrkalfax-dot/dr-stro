@@ -14,14 +14,17 @@ export function buildPose(c, o = []) {
   if (c[5]) { const t = J[8], m = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k); J[4] = m(J[4], [t[0] - .004, t[1] - .010, t[2] - .004], c[5]); J[3] = m(J[3], m(J[2], J[4], .52).map((v, i) => v + [-.010, .004, .004][i]), c[5]); }
   return J;
 }
-// ---- jest: boğum açılarından, elin yönünden bağımsız
+// ---- jest: her parmak açık, kapalı ya da belirsizdir. Eşikler 1500 gerçek el fotoğrafıyla ölçüldü.
+// Emin olunmayan elde '' döner; oyun o an kararını değiştirmez. Gevşek duran el yumruk sayılmaz.
 export function classify(w) {
   const bend = (a, b, c) => { const u = [0, 1, 2].map(k => w[b][k] - w[a][k]), v = [0, 1, 2].map(k => w[c][k] - w[b][k]); return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) + 1e-9); };
-  const e = [5, 9, 13, 17].map(m => bend(m, m + 1, m + 3) > .55 && len(w[m + 3], w[0]) > len(w[m + 1], w[0]) * 1.04);
-  const n = e.filter(Boolean).length;
-  if (len(w[4], w[8]) < .026 && e[1] + e[2] + e[3] >= 2) return 'pinch';
-  if (e[0] && e[1] && e[2] && !e[3] && bend(17, 18, 20) < .25) return 'three';
-  if (n === 0) { const pw = len(w[5], w[17]) + 1e-9; return len(w[4], w[17]) / pw > 1.46 && len(w[4], w[6]) / pw > .72 && bend(2, 3, 4) > .75 ? 'thumb' : 'fist'; } if (n >= 3) return 'open'; if (e[0] && e[3]) return 'horns'; if (e[0] && e[1]) return 'two'; if (e[0]) return 'point'; return n === 1 ? 'fist' : 'open';
+  const pc = [0, 1, 2].map(k => (w[0][k] + w[5][k] + w[9][k] + w[13][k] + w[17][k]) / 5), ps = len(w[0], w[9]) + 1e-9, e = [5, 9, 13, 17].map(m => bend(m, m + 1, m + 3)), t = [8, 12, 16, 20].map(i => len(w[i], pc) / ps);
+  const o = e.map((x, i) => x > .62 && t[i] > .68), c = e.map((x, i) => x < .34 && t[i] < .66), n = o.filter(Boolean).length;
+  if (len(w[4], w[8]) / ps < .45 && e[0] < .88 && t[0] > .5 && [1, 2, 3].filter(i => e[i] > .72 && t[i] > .7).length >= 2) return 'pinch';
+  if (c[0] && c[1] && c[2] && c[3]) { const side = len(w[4], w[17]) / (len(w[5], w[17]) + 1e-9), up = len(w[4], w[6]) / ps, st = bend(2, 3, 4);
+    if (side > 1.5 && up > .56 && st > .78) return 'thumb'; return Math.max(...t) < .68 && (t[0] + t[1] + t[2] + t[3]) / 4 < .57 && !(side > 1.5 && up > .5) ? 'fist' : ''; }
+  if (o[0] && o[1] && o[2] && c[3]) return 'three'; if (n === 4 || (n === 3 && !c.includes(true))) return 'open';
+  if (o[0] && o[3] && c[1] && c[2]) return 'horns'; if (o[0] && o[1] && c[2] && c[3]) return 'two'; if (o[0] && c[1] && c[2] && c[3]) return 'point'; return '';
 }
 
 // avucun baktığı yön (kameranın ham görüntüsünde: x sağ, y aşağı, z uzağa). Parmaklar yalnızca avuca
@@ -33,21 +36,21 @@ export function palmDir(w, side) {
 // parmak parmak açıklık: 1 düz, 0 kapalı
 export function fingers(w) { const cs = (a, b, c) => { const u = [0, 1, 2].map(k => w[b][k] - w[a][k]), v = [0, 1, 2].map(k => w[c][k] - w[b][k]); return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) + 1e-9); }; return [(len(w[4], w[17]) / (len(w[5], w[17]) + 1e-9) - 1.05) / .6, ...[5, 9, 13, 17].map(m => cs(m, m + 1, m + 3))]; }
 export function createTracker(video, on) {
-  const T = { state: 'yok', reads: 0, found: 0, rate: 0, ms: 0, mode: '-', err: '', last: 0, prog: 0 };
-  let w = null, w2 = null, busy = false, busy2 = false, id = 0, sent = 0, sent2 = 0, ready = false, ready2 = false, running = false, lastVT = -1, main = null, tm = 0, two = false, miss = 0, scout = 0;
+  const T = { state: 'yok', reads: 0, found: 0, rate: 0, ms: 0, mode: '-', err: '', last: 0, grab: 0, gaps: 0 };
+  let w = null, busy = false, id = 0, sent = 0, ready = false, running = false, lastVT = -1, main = null, tm = 0;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', { alpha: false });
-  const base = new URL('./', location.href).href; T.grab = 0;
-  const res = d => { const now = performance.now(); T.reads++; T.ms += ((d.ms || 0) - T.ms) * .15; if (T.last) { const g = now - T.last; T.rate += (1000 / Math.max(1, g) - T.rate) * .12; if (g > 90) T.gaps = (T.gaps || 0) + 1; } T.last = now; if (d.err) T.err = d.err;
-    if (d.hands.length) T.found++; if (d.hands.length > 1) T.two = (T.two || 0) + 1; if (running) on(d, now); };
-  const worker = (n, onReady, onRes, onFail) => { const k = new Worker('hand-worker.js?v=103'); k.onmessage = e => { const d = e.data; if (d.type === 'ready') onReady(); else if (d.type === 'fail') onFail(d.err); else onRes(d); }; k.onerror = e => onFail(e.message || 'işçi açılamadı'); k.postMessage({ type: 'init', base, n }); return k; };
+  const base = new URL('./', location.href).href;
+  const res = d => { busy = false; const now = performance.now(); T.reads++; T.ms += ((d.ms || 0) - T.ms) * .15; if (T.last) { const g = now - T.last; T.rate += (1000 / Math.max(1, g) - T.rate) * .12; if (g > 120) T.gaps++; } T.last = now; if (d.err) T.err = d.err;
+    if (d.hands.length) T.found++; if (d.hands.length > 1) T.two = (T.two || 0) + 1; T.lat = now - sent; if (running) on(d, now); };
   function boot() {
     if (w || main) return; T.state = 'yükleniyor';
-    try { T.mode = 'ayrı'; w = worker(1, () => { ready = true; T.state = 'hazır'; on(null); setTimeout(boot2, 2500); }, d => { busy = false; if (!two) res(d); }, m => { T.err = m; fallback(); }); }
-    catch (e) { T.err = String(e); fallback(); }
+    try {
+      w = new Worker('hand-worker.js?v=104'); T.mode = 'ayrı';
+      w.onmessage = e => { const d = e.data; if (d.type === 'ready') { ready = true; T.state = 'hazır'; on(null); } else if (d.type === 'fail') { T.err = d.err; fallback(); } else res(d); };
+      w.onerror = e => { T.err = e.message || 'işçi açılamadı'; fallback(); };
+      w.postMessage({ type: 'init', base });
+    } catch (e) { T.err = String(e); fallback(); }
   }
-  // ikinci okuyucu açılamazsa oyun tek elle sürer
-  function boot2() { if (w2 || !w) return; try { w2 = worker(2, () => { ready2 = true; }, d => { busy2 = false; const n = d.hands.length;
-    if (n > 1) { two = true; miss = 0; } else if (two && ++miss > 8) two = false; if (two) res(d); }, () => { w2 = null; ready2 = false; two = false; }); } catch (e) {} }
   // ayrı iş parçacığı açılamazsa aynı model oyunun içinde çalışır
   function fallback() {
     if (main) return; try { w && w.terminate(); } catch (e) {} w = null; busy = false; ready = false; T.mode = 'oyun içi'; main = 'yükleniyor';
@@ -58,22 +61,21 @@ export function createTracker(video, on) {
   }
   async function pump() {
     if (!running) return; const now = performance.now();
-    if (busy && now - sent > 4000) { busy = false; T.err = 'okuma yanıtsız'; } if (busy2 && now - sent2 > 4000) { busy2 = false; two = false; }
-    if (!ready || (two ? busy2 : busy) || video.readyState < 2 || !video.videoWidth || document.hidden) return;
+    if (busy && now - sent > 4000) { busy = false; T.err = 'okuma yanıtsız'; }
+    if (!ready || busy || video.readyState < 2 || !video.videoWidth || document.hidden) return;
     if (video.currentTime === lastVT) return; lastVT = video.currentTime;
-    const k = 352 / Math.max(video.videoWidth, video.videoHeight), W = Math.round(video.videoWidth * k), H = Math.round(video.videoHeight * k);
+    const k = 320 / Math.max(video.videoWidth, video.videoHeight), W = Math.round(video.videoWidth * k), H = Math.round(video.videoHeight * k);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const t0 = performance.now(); cx.drawImage(video, 0, 0, W, H);
-    const look2 = ready2 && !busy2 && (two || now - scout > 450), look1 = !two; if (look1) { busy = true; sent = now; } if (look2) { busy2 = true; sent2 = scout = now; }
+    cx.drawImage(video, 0, 0, W, H); busy = true; sent = now; T.grab += (performance.now() - now - T.grab) * .1;
     try {
-      if (w) { const send = async (k, n) => { const b = await createImageBitmap(cv); k.postMessage({ type: 'frame', image: b, ts: now, id: ++id }, [b]); }; const P = []; if (look1) P.push(send(w)); if (look2 && w2) P.push(send(w2)); T.grab += (performance.now() - t0 - T.grab) * .1; await Promise.all(P); }
-      else { const r = main.detectForVideo(cv, now); busy = false; res({ ms: performance.now() - t0, hands: r.landmarks.map((l, i) => ({ lm: l, wl: r.worldLandmarks[i], side: r.handednesses[i] ? r.handednesses[i][0].categoryName : '' })) }); }
-    } catch (e) { busy = busy2 = false; T.err = String(e && e.message || e); }
+      if (w) { const b = await createImageBitmap(cv); w.postMessage({ type: 'frame', image: b, ts: now, id: ++id }, [b]); }
+      else { const t0 = performance.now(), r = main.detectForVideo(cv, now); res({ ms: performance.now() - t0, hands: r.landmarks.map((l, i) => ({ lm: l, wl: r.worldLandmarks[i], side: r.handednesses[i] ? r.handednesses[i][0].categoryName : '' })) }); }
+    } catch (e) { busy = false; T.err = String(e && e.message || e); }
   }
   T.boot = boot; T.aspect = () => (cv.width || 4) / (cv.height || 3); T.isReady = () => ready;
   // yeni kare gelir gelmez okunur; tarayıcı bildirmiyorsa sık aralıkla bakılır
   T.start = () => { boot(); if (running) return; running = true; lastVT = -1; tm = setInterval(pump, 8); };
-  T.stop = () => { running = false; clearInterval(tm); busy = busy2 = two = false; };
+  T.stop = () => { running = false; clearInterval(tm); busy = false; };
   return T;
 }
 export { Euro, len };

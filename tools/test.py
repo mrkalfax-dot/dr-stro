@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Uçtan uca test. Gerçek el modeli, kamera yerine verilen el videosunu (mjpeg) okur.
-Kullanım: python3 tools/test.py el.mjpeg [iki-el.mjpeg]"""
+Kullanım: python3 tools/test.py el.mjpeg [iki-el.mjpeg] [kurgu.mjpeg]"""
 import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bad = []
@@ -11,8 +11,10 @@ U = 'http://localhost:9010/'
 async def main():
   async with async_playwright() as p:
     b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS); errs = []; ext = []
+    open_ = []
     async def page(url, init=None):
-      c = await b.new_context(viewport={'width': 402, 'height': 700}); g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e)))
+      while open_: await open_.pop().close() # açık kalan sayfa işlemciyi yiyip ölçümü bozmasın
+      c = await b.new_context(viewport={'width': 402, 'height': 700}); open_.append(c); g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e)))
       g.on('request', lambda r: ext.append(r.url) if not r.url.startswith((U, 'data:', 'blob:')) else None)
       if init: await g.add_init_script(init)
       await g.goto(url); return g
@@ -24,9 +26,11 @@ async def main():
       r = await g.evaluate('[__t.trk.mode,__t.trk.reads,__t.trk.found,__t.trk.err]'); ck(name + ': gerçek el bulunuyor', r[0] == mode and r[1] > 25 and r[2] > 8 and (init or (r[2] / r[1] > .6 and not r[3])), r)
       if init is None:
         seen = set()
-        for _ in range(120): seen.add((await g.evaluate('()=>{__t.frame(3,1/45);return [__t.gest,__t.st.push>.3]}'))[0])
+        t1 = time.time()
+        while time.time() - t1 < 14: seen.add(await g.evaluate('()=>{__t.frame(1,1/30);return __t.gest}')); await g.wait_for_timeout(25)
         ck('gerçek elden jest çıkıyor', 'open' in seen and 'fist' in seen, sorted(seen))
         ck('parçacıklar sağlam', await g.evaluate('__t.E.read().every(Number.isFinite)&&!__t.E.err()'))
+    while open_: await open_.pop().close()
     if len(sys.argv) > 2:
       b2 = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS[:-1] + ['--use-file-for-fake-video-capture=' + os.path.abspath(sys.argv[2])]); g = await b2.new_page(); await g.goto(U + '?test&s=.5&n=6000'); await g.click('#goCam')
       for _ in range(80):
@@ -34,6 +38,13 @@ async def main():
         if await g.evaluate('(__t.trk.two||0)>12'): break
       for _ in range(40): await g.evaluate('__t.frame(4,1/40)'); await g.wait_for_timeout(20)
       r = await g.evaluate('[__t.trk.two,__t.trk.reads,__t.st.two]'); ck('gerçek iki el, köprü', r[0] > 12 and r[2] > .9, r); await b2.close()
+    if len(sys.argv) > 3: # gevşek el, avuç yukarı, savurma, yumruk, açık el: gerçek el fotoğraflarından kurulmuş kamera
+      b3 = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS[:-1] + ['--use-file-for-fake-video-capture=' + os.path.abspath(sys.argv[3])]); g = await b3.new_page(viewport={'width': 300, 'height': 500}); await g.goto(U + '?s=.15&n=1500'); await g.click('#goCam')
+      for _ in range(80):
+        await g.wait_for_timeout(250)
+        if await g.evaluate('__t.trk.reads>5'): break
+      L = await g.evaluate("""async()=>{const o=[],t0=performance.now();let p='';while(performance.now()-t0<21000){const s=__t.st,k=s.fly>.5?'uçuş':s.ball>.5?'top':__t.charge>.3?'sıcak':__t.gest;if(k!==p&&k!=='none'){o.push(k);p=k}await new Promise(r=>requestAnimationFrame(r))}return o}""")
+      S = ' '.join(L); ck('gerçek el: top, savurunca uçuş', 'top uçuş' in S, S); ck('gerçek yumruk ısınıyor', 'fist sıcak' in S); ck('gevşek el başka hareket sanılmıyor', not set(L) & {'thumb', 'pinch', 'horns', 'two', 'three', 'point'} and 'rest' in L); await b3.close()
     g = await page(U + '?test&s=.5&n=6000'); await g.click('#goTouch')
     for q in ('open', 'fist', 'point', 'two', 'horns', 'pinch', 'three', 'thumb'):
       await g.evaluate(f"__t.tp.pose='{q}';__t.frame(90)"); ck('poz ' + q, await g.evaluate('__t.gest') == q)
