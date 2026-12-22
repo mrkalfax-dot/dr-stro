@@ -45,29 +45,31 @@ export function createSound() {
     l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency); o.connect(g); o2.connect(g2); g2.connect(g); const n = noise(), nf = c.createBiquadFilter(), ng = c.createGain(); nf.type = 'bandpass'; nf.frequency.value = f * 2.5; ng.gain.value = .06; n.connect(nf); nf.connect(ng); ng.connect(g);
     for (const x of [o, o2, l, n]) { x.start(t); x.stop(t + dur + 2); }
   }
+  // ses kesikken (arama, kilit ekranı) sesler birikip sonra hep birden çalmasın
+  let tst = false; const ok = () => c && (tst || c.state === 'running');
   return {
     start() { if (c) { c.resume(); return; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} const A = window.AudioContext || window.webkitAudioContext; if (!A) return; build(new A()); c.resume(); nextN = c.currentTime + 2; },
-    test(x) { build(x); }, get state() { return c ? c.state : 'yok'; }, get on() { return on; },
+    test(x) { tst = true; build(x); }, wake() { if (c && c.state !== 'running') c.resume(); }, get state() { return c ? c.state : 'yok'; }, get on() { return on; },
     toggle() { on = !on; if (c) out.gain.setTargetAtTime(on ? .8 : 0, c.currentTime, .08); return on; },
     suspend(h) { if (c) h ? c.suspend() : c.resume(); },
-    tick(heat, mix = {}) { if (!c) return; const t = c.currentTime;
+    tick(heat, mix = {}) { if (!ok()) return; const t = c.currentTime;
       if (tickN++ % 3 === 0) { rumG.gain.setTargetAtTime(heat * heat * .50, t, .08); rumF.frequency.setTargetAtTime(55 + heat * 150, t, .1); humG.gain.setTargetAtTime(Math.pow(heat, 1.25) * .20, t, .06); humF.frequency.setTargetAtTime(220 + heat * heat * 900, t, .08); lfoG.gain.setTargetAtTime(.06 + heat * .12, t, .1); for (const [o, m] of hum) o.frequency.setTargetAtTime(73.4 * m * (1 + heat), t, .06); }
       for (const k in voices) { const s = voices[k], x = Math.max(0, Math.min(1, mix[k] || 0)) * (1 - heat * .8); s.x = x; if (Math.abs(x - s.last) > .015 || (x === 0 && s.last !== 0)) { s.G.gain.setTargetAtTime(x * x * s.v.g, t, x > s.last ? .35 : .25); s.last = x; }
         const ev = s.v.ev; if (ev) { if (x < .6) s.at = Math.max(s.at, t + .35); else if (t > s.at) { const N = ev[0]; chime(N[ev[4] ? s.i++ % N.length : Math.random() * N.length | 0], ev[2] * (.75 + Math.random() * .25), ev[3], t + .02); s.at = t + ev[1] * (ev[4] ? 1 : .7 + Math.random() * .8); } } }
       if (t > nextN) { idx = Math.max(0, Math.min(11, idx + [-2, -1, -1, 1, 1, 2, 3, -3][Math.random() * 8 | 0])); const d = 2.4 + Math.random() * 2; ney(146.83 * 2 ** (HIC[idx] / 12), .042, d, t + .02); if (nn++ % 4 === 0) { ney(73.4, .06, 8, t); ney(110, .035, 8, t); } nextN = t + d + 1.6 + Math.random() * 3; } },
-    boom(k = 1) { if (!c) return; const t = c.currentTime + .005; humG.gain.cancelScheduledValues(t); humG.gain.setTargetAtTime(0, t, .012);
+    boom(k = 1) { if (!ok()) return; const t = c.currentTime + .005; humG.gain.cancelScheduledValues(t); humG.gain.setTargetAtTime(0, t, .012);
       const o = c.createOscillator(), g = env(.95 * k, .012, 1.9, t); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(29, t + .8); o.connect(g); g.connect(out); o.start(t); o.stop(t + 2.1);
       // küçük hoparlörde duyulan gövde: aynı düşüş, bozulmuş ve bir oktav yukarıda
       const m = c.createOscillator(), sh = c.createWaveShaper(), mg = env(.30 * k, .012, 1.0, t), mf = c.createBiquadFilter(), cu = new Float32Array(257); for (let i = 0; i < 257; i++) cu[i] = Math.tanh((i / 128 - 1) * 2); sh.curve = cu; m.frequency.setValueAtTime(330, t); m.frequency.exponentialRampToValueAtTime(62, t + .6); mf.type = 'lowpass'; mf.frequency.setValueAtTime(1300, t); mf.frequency.exponentialRampToValueAtTime(260, t + .8); m.connect(sh); sh.connect(mf); mf.connect(mg); mg.connect(out); mg.connect(wet); m.start(t); m.stop(t + 1.1);
       const n = noise(), f = c.createBiquadFilter(), h = env(.40 * k, .03, 2.6, t); f.type = 'lowpass'; f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(130, t + 2.2); n.connect(f); f.connect(h); h.connect(out); h.connect(wet); n.start(t); n.stop(t + 2.7);
       for (let i = 0; i < 9; i++) { const q = c.createOscillator(), e = env(.022 * k, .02, .9, t + .35 + i * .09); q.frequency.value = 440 * 2 ** (HIC[i % 7] / 12) * (i % 2 + 1); q.connect(e); e.connect(wet); q.start(t + .3 + i * .09); q.stop(t + 1.6 + i * .09); } },
-    rise() { if (!c) return; const t = c.currentTime, n = noise(), f = c.createBiquadFilter(), g = env(.07, .7, 1.1, t); f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(900, t + 1.4); n.connect(f); f.connect(g); g.connect(wet); n.start(t); n.stop(t + 2); },
+    rise() { if (!ok()) return; const t = c.currentTime, n = noise(), f = c.createBiquadFilter(), g = env(.07, .7, 1.1, t); f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(900, t + 1.4); n.connect(f); f.connect(g); g.connect(wet); n.start(t); n.stop(t + 2); },
     // parmak başına bir nota: tek tek açınca küçük bir ezgi çıkar
-    pluck(i) { if (!c) return; const t = c.currentTime, f = 293.66 * 2 ** ([0, 1, 4, 5, 7][i] / 12), o = c.createOscillator(), o2 = c.createOscillator(), g = env(.10, .014, .8, t), g2 = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .035); o2.frequency.value = f * 2; g2.gain.value = .3; o.connect(g); o2.connect(g2); g2.connect(g); g.connect(out); g.connect(wet); for (const x of [o, o2]) { x.start(t); x.stop(t + 1); } },
+    pluck(i) { if (!ok()) return; const t = c.currentTime, f = 293.66 * 2 ** ([0, 1, 4, 5, 7][i] / 12), o = c.createOscillator(), o2 = c.createOscillator(), g = env(.10, .014, .8, t), g2 = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .035); o2.frequency.value = f * 2; g2.gain.value = .3; o.connect(g); o2.connect(g2); g2.connect(g); g.connect(out); g.connect(wet); for (const x of [o, o2]) { x.start(t); x.stop(t + 1); } },
     // patlamadan sonra süzülürken seyrek, uzak çıngırdamalar
-    star() { if (!c) return; const t = c.currentTime, f = 587.3 * 2 ** (HIC[Math.random() * 8 | 0] / 12), o = c.createOscillator(), g = env(.035, .02, 1.8, t); o.frequency.value = f; o.connect(g); g.connect(wet); o.start(t); o.stop(t + 2); },
-    pop() { if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = env(.20, .02, .45, t); o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(520, t + .09); o.connect(g); g.connect(out); g.connect(wet); o.start(t); o.stop(t + .5); },
+    star() { if (!ok()) return; const t = c.currentTime, f = 587.3 * 2 ** (HIC[Math.random() * 8 | 0] / 12), o = c.createOscillator(), g = env(.035, .02, 1.8, t); o.frequency.value = f; o.connect(g); g.connect(wet); o.start(t); o.stop(t + 2); },
+    pop() { if (!ok()) return; const t = c.currentTime, o = c.createOscillator(), g = env(.20, .02, .45, t); o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(520, t + .09); o.connect(g); g.connect(out); g.connect(wet); o.start(t); o.stop(t + .5); },
     // üç yumuşak çan: şekil tamamlandığında
-    bell() { if (!c) return; const t = c.currentTime; [293.7, 440, 587.3].forEach((f, i) => chime(f, .045, 2.2, t + i * .11)); }
+    bell() { if (!ok()) return; const t = c.currentTime; [293.7, 440, 587.3].forEach((f, i) => chime(f, .045, 2.2, t + i * .11)); }
   };
 }

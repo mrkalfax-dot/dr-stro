@@ -23,7 +23,7 @@ async def m():
       await g.click('#goTouch');await g.wait_for_timeout(700);await fit(g,'oyun '+n)
       if w in(402,1440):await axe(g,'oyun '+n)
       await g.context.close()
-    g=await page(402,812);await g.context.grant_permissions(['clipboard-read','clipboard-write']);q=await g.evaluate("(()=>{const r=document.querySelector('h1').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");await g.mouse.move(*q);await g.mouse.down();await g.wait_for_timeout(900);await g.mouse.up();await g.wait_for_timeout(300);ck('ada basılı tutunca rapor',(await g.evaluate('navigator.clipboard.readText()')).startswith('TAARRUZ v109'));await g.context.close()
+    g=await page(402,812);await g.context.grant_permissions(['clipboard-read','clipboard-write']);q=await g.evaluate("(()=>{const r=document.querySelector('h1').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");await g.mouse.move(*q);await g.mouse.down();await g.wait_for_timeout(900);await g.mouse.up();await g.wait_for_timeout(300);ck('ada basılı tutunca rapor',(await g.evaluate('navigator.clipboard.readText()')).startswith('TAARRUZ v110'));await g.context.close()
     # klavye ve dokunma: on üç şeklin hepsi seçilince yıldız yanıyor
     g=await page(402,812,'?test&s=.2&n=3000');await g.keyboard.press('Tab');f=[]
     for _ in range(3):f.append(await g.evaluate("document.activeElement.id"));await g.keyboard.press('Tab')

@@ -43,9 +43,9 @@ export function createTracker(video, on) {
   const res = d => { busy = false; const now = performance.now(); T.reads++; T.ms += ((d.ms || 0) - T.ms) * .15; if (T.last) { const g = now - T.last; T.rate += (1000 / Math.max(1, g) - T.rate) * .12; if (g > 120) T.gaps++; } T.last = now; if (d.err) T.err = d.err;
     if (d.hands.length) T.found++; if (d.hands.length > 1) T.two = (T.two || 0) + 1; if (d.hands.length) { T.msH += ((d.ms || 0) - T.msH) * (T.msH ? .06 : 1); if (T.found > 20) T.maxH = Math.max(T.maxH * .998, d.ms || 0); } if (d.again) T.again++; T.lat = now - sent; if (running) { on(d, now); pump(); } };
   function boot() {
-    if (w || main) return; T.state = 'yükleniyor';
+    if (w || main) return; T.state = 'yükleniyor'; T.err = '';
     try {
-      w = new Worker('hand-worker.js?v=109'); T.mode = 'ayrı';
+      w = new Worker('hand-worker.js?v=110'); T.mode = 'ayrı';
       w.onmessage = e => { const d = e.data; if (d.type === 'ready') { ready = true; T.state = 'hazır'; on(null); } else if (d.type === 'fail') { T.err = d.err; fallback(); } else res(d); };
       w.onerror = e => { T.err = e.message || 'işçi açılamadı'; fallback(); };
       w.postMessage({ type: 'init', base });
@@ -55,8 +55,9 @@ export function createTracker(video, on) {
   function fallback() {
     if (main) return; try { w && w.terminate(); } catch (e) {} w = null; busy = false; ready = false; T.mode = 'oyun içi'; main = 'yükleniyor';
     window.exports = {}; const s = document.createElement('script'); s.src = 'mp/vision_bundle.js';
-    s.onerror = () => { T.state = 'hata'; on(null); };
-    s.onload = async () => { try { const V = window.exports; main = await V.HandLandmarker.createFromOptions({ wasmLoaderPath: base + 'mp/vision_wasm_internal.js', wasmBinaryPath: base + 'mp/vision_wasm_internal.wasm' }, { baseOptions: { modelAssetPath: base + 'mp/hand_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .4, minHandPresenceConfidence: .4, minTrackingConfidence: .4 }); ready = true; T.state = 'hazır'; on(null); } catch (e) { T.err = String(e && e.message || e); T.state = 'hata'; on(null); } };
+    const fail = () => { main = null; s.remove(); T.state = 'hata'; on(null); }; // sonraki denemede baştan yüklenir
+    s.onerror = fail;
+    s.onload = async () => { try { const V = window.exports; main = await V.HandLandmarker.createFromOptions({ wasmLoaderPath: base + 'mp/vision_wasm_internal.js', wasmBinaryPath: base + 'mp/vision_wasm_internal.wasm' }, { baseOptions: { modelAssetPath: base + 'mp/hand_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .4, minHandPresenceConfidence: .4, minTrackingConfidence: .4 }); ready = true; T.state = 'hazır'; on(null); } catch (e) { T.err = String(e && e.message || e); fail(); } };
     document.head.appendChild(s);
   }
   async function pump() {
