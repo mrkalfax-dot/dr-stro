@@ -26,12 +26,11 @@ async def m():
       g=await page(init=slow);await g.click('#goCam')
       for a in adim:await g.wait_for_timeout(250);await g.click(a)
       await g.wait_for_timeout(2600);r=await g.evaluate("[__t.live,S.every(s=>s.getTracks().every(t=>t.readyState==='ended')),document.querySelector('#goCam').disabled]");ck('kamera açılırken '+ad,r==['touch' if len(adim)==1 else 'demo',True,False],r);await g.context.close()
-    g=await page();n=[0]
+    g=await page();n=[1]
     async def kes(r):
-      n[0]+=1
-      if n[0]<=2:await r.abort()
+      if n[0]:await r.abort()
       else:await r.continue_()
-    await g.context.close();c=await b.new_context(viewport={'width':300,'height':500},service_workers='block');g=await c.new_page();await c.route('**/hand_landmarker.task',kes);await g.goto('http://localhost:9078/?s=.15&n=1500');await g.click('#goCam');await g.wait_for_timeout(6000);a=await g.evaluate('__t.trk.state');await g.click('#bBack');await g.wait_for_timeout(300);await g.click('#goCam');await g.wait_for_timeout(7000)
+    await g.context.close();c=await b.new_context(viewport={'width':300,'height':500},service_workers='block');g=await c.new_page();await c.route('**/hand_landmarker.task',kes);await g.goto('http://localhost:9078/?s=.15&n=1500');await g.click('#goCam');await g.wait_for_timeout(6000);a=await g.evaluate('__t.trk.state');n[0]=0;await g.click('#bBack');await g.wait_for_timeout(300);await g.click('#goCam');await g.wait_for_timeout(7000)
     r=await g.evaluate('[__t.trk.state,__t.trk.found>5]');ck('yarım kalan model ikinci denemede iniyor',a=='hata' and r==['hazır',True],[a,r]);await c.close()
     g=await page('?test&s=.15&n=1500');await g.click('#goTouch');P="document.querySelector('#gl').dispatchEvent(new PointerEvent('pointerdown',{pointerId:%d,bubbles:true}))";U="document.querySelector('#gl').dispatchEvent(new PointerEvent('pointerup',{pointerId:%d,bubbles:true}))";pose=lambda:g.evaluate('__t.tp.pose')
     await g.click('#gs [data-g=two]');await g.evaluate(P%1);await g.wait_for_timeout(300);await g.evaluate(U%1);await g.wait_for_timeout(200);await g.evaluate(P%1);await g.wait_for_timeout(1300);x=await pose();await g.evaluate(U%1);await g.wait_for_timeout(1100);ck('üst üste basınca şekil korunuyor',[x,await pose()]==['fist','two'],[x,await pose()])

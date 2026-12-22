@@ -128,7 +128,7 @@ export function createEngine(canvas, opt) {
     gl.uniform2f(u.uGl, g[0], g[1]); f1(u.uAsp, cssW / cssH); f1(u.uT, s.t); f1(u.uHeatG, s.warm); f1(u.uFlash, s.flash); f1(u.uHor, hor); f1(u.uFormG, s.form); f1(u.uIceG, s.ice * (1 - s.warm)); f1(u.uDeep, Math.max(s.warp, s.drift * .55)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
     const td = 1 - .42 * Math.sin(Math.PI * Math.min(1, s.warm)), tint = [(.13 + s.warm * .12) * td, (.128 - s.warm * .07) * td, (.155 - s.warm * .125) * td].map((v, i) => v + ([.035, .085, .125][i] - v) * s.ice * (1 - s.warm)).map(v => v * (1 - .8 * Math.max(s.warp, s.drift * .55)));
     const common = u => { gl.uniformMatrix4fv(u.uVP, false, cam.vp); f3(u.uCam, cam.p); f3(u.uFwd, cam.f); f3(u.uTint, tint); f1(u.uHeatG, s.warm); f1(u.uFocus, cam.focus); f1(u.uFloor, cam.floor); };
-    gl.useProgram(P.shard.p); common(P.shard.u); f1(P.shard.u.uIceV, s.ice); f1(P.shard.u.uPl, s.ball); f1(P.shard.u.uSize, opt.size * Math.sqrt(N / drawN)); gl.bindVertexArray(sets[cur].draw); gl.drawElementsInstanced(gl.TRIANGLES, 24, gl.UNSIGNED_SHORT, 0, drawN);
+    gl.useProgram(P.shard.p); common(P.shard.u); f1(P.shard.u.uIceV, s.ice); f1(P.shard.u.uPl, s.ball); f1(P.shard.u.uWv, s.warp); f1(P.shard.u.uSize, opt.size * Math.sqrt(N / drawN)); gl.bindVertexArray(sets[cur].draw); gl.drawElementsInstanced(gl.TRIANGLES, 24, gl.UNSIGNED_SHORT, 0, drawN);
     gl.useProgram(P.deb.p); u = P.deb.u; common(u); f3(u.uC, s.C); f1(u.uT, s.t); f1(u.uPush, s.push); f1(u.uWarp, s.warp); f1(u.uCz, cam.dist); f1(u.uForm, s.form); f1(u.uWide, Math.max(cam.viewW, 4)); f1(u.uSpin, s.spin);
     for (const d of debs) { gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.c, gl.UNSIGNED_SHORT, 0, d.n); }
 

@@ -144,10 +144,10 @@ function step(rawDt) {
   const hq = o => o.charge > .02 ? (o.ch ? .25 : 0) + o.charge * .85 : 0; st.heat = e(st.heat, hq(h[0]), 6); st.heat2 = e(st.heat2, hq(h[1]), 6);
   const gap = st.gap = Math.hypot(st.C2[0] - st.C[0], st.C2[1] - st.C[1], st.C2[2] - st.C[2]), us = st.S * .083;
   twoHands(both, gap, us, rawDt, e);
-  st.warm = e(st.warm, Math.max(charge, st.hot ? st.flash * 1.1 : 0), st.flash > .2 ? 9 : 2.0); st.flash *= Math.exp(-rawDt * 2.4);
+  st.warm = e(st.warm, Math.max(charge, st.hot ? st.flash * 1.1 : 0), st.flash > .2 ? 9 : drift ? 3.6 : 2.0); st.flash *= Math.exp(-rawDt * 2.4);
   st.ice = e(st.ice, iceWant && st.form > .8 ? 1 - charge : 0, iceWant ? 2.6 : 3.4); if (iceWant && !st.iceOn && st.form > .8) snd.bell(); st.iceOn = iceWant;
   st.pw = e(st.pw, G === 'pinch' && one > .9 ? 1 : 0, G === 'pinch' ? 3 : 7); st.tor = e(st.tor, G === 'three' && one > .9 ? 1 : 0, G === 'three' ? 1.8 : 3); if (st.tor < .003) st.tor = 0; if (st.pw < .003) st.pw = 0;
-  st.tight = e(st.tight, h[0].ch ? 1 - .34 * h[0].charge : G === 'horns' ? 1.15 : 1, 4); st.field = e(st.field, G === 'horns' ? 1 : 0, G === 'horns' ? 1.5 : 4); st.trailW = e(st.trailW, G === 'point' ? 1 : 0, 4);
+  st.tight = e(st.tight, h[0].ch ? 1 - .34 * h[0].charge : 1, 4); st.field = e(st.field, G === 'horns' ? 1 : 0, G === 'horns' ? 1.5 : 4); st.trailW = e(st.trailW, G === 'point' ? 1 : 0, 4);
   st.spin += dt * (1.15 - st.ma * .35 + charge * 3.4 + st.field + st.tor * 1.3 + st.join * st.jp * .7 + st.ma * st.rv * .5 + Math.min(st.speed, 6) * .16);
   st.pv = (st.pv || 0) * Math.exp(-dt * 2.2); st.push += st.pv * dt; st.push *= Math.exp(-dt * .9); st.shk = (st.shk || 0) * Math.exp(-rawDt * 3.4); st.shake = st.shk + charge * charge * .010; st.ab = .0012 + st.shk * .10;
   const t4 = jv(4), t8 = jv(8); st.pp = t4.map((v, i) => (v + t8[i]) / 2);
@@ -155,7 +155,7 @@ function step(rawDt) {
   for (let i = 0; i < 5; i++) { const a = i * 4; if (st.jt[a + 3] > 0) { const T = jv(4 + i * 4); for (let k = 0; k < 3; k++) st.jt[a + k] += (T[k] - st.jt[a + k]) * .5; st.jt[a + 3] += dt / 1.05; if (st.jt[a + 3] >= 1) st.jt[a + 3] = 0; } }
   const r5 = Math.atan2(st.J[52] - st.J[16], st.J[51] - st.J[15]); let dr = r5 - roll; if (dr > Math.PI) dr -= 6.2832; if (dr < -Math.PI) dr += 6.2832; roll = r5; const rv = Math.min(8, Math.abs(dr) / Math.max(rawDt, .004)); st.rv = e(st.rv || 0, rv, rv > (st.rv || 0) ? 10 : 1.6);
   const av = (a, b) => [0, 1, 2].map(k => st.J[b * 3 + k] - st.J[a * 3 + k]), p5 = av(0, 5), p17 = av(0, 17); let pn = [p5[1] * p17[2] - p5[2] * p17[1], p5[2] * p17[0] - p5[0] * p17[2], p5[0] * p17[1] - p5[1] * p17[0]]; const pl = (Math.hypot(...pn) || 1) * (pn[2] < 0 ? -1 : 1); for (let k = 0; k < 3; k++) st.pn[k] += (pn[k] / pl - st.pn[k]) * (1 - Math.exp(-rawDt * 6));
-  st.ma = e(st.ma, G === 'open' && !both && !bmode ? 1 : 0, 3.2); if (st.ma < .003) st.ma = 0;
+  st.ma = e(st.ma, G === 'open' && !both && !bmode && !iceWant ? 1 : 0, 3.2); if (st.ma < .003) st.ma = 0;
   const wp = G === 'thumb' && !both && st.form > .9 && !drift; st.warp = e(st.warp, wp ? 1 : 0, wp ? 1.7 : 2.6); if (st.warp < .003) st.warp = 0; st.shake += st.warp * .004;
   // alev topu: avuç yukarı bakınca büyür, el savrulunca fırlar, çarptığı yerde patlar
   st.bq = st.bp.slice(); st.hit = jhit || [0, 0, 0, 0]; jhit = null; st.rel = e(st.rel, 1, st.hot ? 1.5 : .8); 
@@ -180,10 +180,10 @@ function step(rawDt) {
   { const us = st.S * .083, F = G === 'two' ? [8, 12] : [8, 12, 16, 20], up = G === 'two' || st.inf > st.gal ? .62 : .42, t = [0, 1, 2].map(k => F.reduce((s, i) => s + st.J[i * 3 + k], 0) / F.length + (k === 1 ? up * us : 0)); t[1] = Math.min(t[1], E.cam.viewH * .5 - (G === 'two' ? .75 : 1.35) * us); /* ekrandan taşmasın */ if (st.gal + st.inf < .02) st.fc = t; else st.fc = st.fc.map((x, k) => e(x, t[k], 9));
     const g4 = G === 'four' && !both && !drift ? 1 : 0, g2 = G === 'two' && !both && !drift ? 1 : 0; st.gal = e(st.gal, g4, g4 ? 2.4 : 4); st.inf = e(st.inf, g2, g2 ? 2.8 : 4); if (st.gal < .003) st.gal = 0; if (st.inf < .003) st.inf = 0; }
   // hangi şekil ortada: en belirgin olan. Alttaki şeritte onun eli yanar.
-  const now = { open: st.ma * (bmode ? 0 : 1) * (1 - st.ice), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, thumb: st.warp, pinch: st.pw, horns: st.field, ball: st.ball, ice: st.ice, duo: both ? st.two * st.dna * (1 - st.join) : 0, rings: both ? st.join : 0, fist: charging || drift ? 1 : 0 };
+  const now = { open: st.ma * (bmode ? 0 : 1), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, thumb: st.warp, pinch: st.pw, horns: st.field, ball: st.ball, ice: st.ice, duo: both ? st.two * st.dna * (1 - st.join) : 0, rings: both ? st.join : 0, fist: charging || drift ? 1 : 0 };
   let top = 'none', tv0 = .55; for (const k in now) if (now[k] > tv0) { tv0 = now[k]; top = k; } if (!h[0].here && !drift) top = 'none'; onShape(top, tv0, rawDt);
   if (RM) { st.shake = 0; st.ab = 0; slow = 1; }
-  E.sim(st, Math.max(.001, Math.min(dt, .034))); st.kick = 0; st.pop = 0; st.gust = [0, 0, 0]; snd.tick(charging ? charge : charge * .5, { open: st.ma * (bmode ? 0 : 1) * (1 - st.ice), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, horns: st.field, pinch: st.pw, thumb: st.warp, ball: st.ball, ice: st.ice, dna: both ? st.two * (1 - st.join) : 0, rings: st.join, drift: st.drift });
+  E.sim(st, Math.max(.001, Math.min(dt, .034))); st.kick = 0; st.pop = 0; st.gust = [0, 0, 0]; snd.tick(charging ? charge : charge * .5, { open: st.ma * (bmode ? 0 : 1), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, horns: st.field, pinch: st.pw, thumb: st.warp, ball: st.ball, ice: st.ice, dna: both ? st.two * (1 - st.join) : 0, rings: st.join, drift: st.drift });
 }
 
 // ---- kare hızı ve kalite
