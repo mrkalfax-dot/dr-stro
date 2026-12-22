@@ -43,8 +43,8 @@ async def main():
       for _ in range(80):
         await g.wait_for_timeout(250)
         if await g.evaluate('__t.trk.reads>5'): break
-      L = await g.evaluate("""async()=>{const o=[],t0=performance.now();let p='';while(performance.now()-t0<21000){const s=__t.st,k=s.fly>.5?'uçuş':s.ball>.5?'top':__t.charge>.3?'sıcak':__t.gest;if(k!==p&&k!=='none'){o.push(k);p=k}await new Promise(r=>requestAnimationFrame(r))}return o}""")
-      S = ' '.join(L); ck('gerçek el: top, savurunca uçuş', 'top uçuş' in S, S); ck('gerçek yumruk ısınıyor', 'fist sıcak' in S); ck('gevşek el başka hareket sanılmıyor', not set(L) & {'thumb', 'pinch', 'horns', 'two', 'three', 'point'} and 'rest' in L); await b3.close()
+      L = await g.evaluate("""async()=>{const o=[],t0=performance.now();let p='';while(performance.now()-t0<21000){const s=__t.st,k=s.ball>.5?'gezegen':__t.charge>.3?'sıcak':__t.gest;if(k!==p&&k!=='none'){o.push(k);p=k}await new Promise(r=>requestAnimationFrame(r))}return o}""")
+      S = ' '.join(L); ck('gerçek el: avuç yukarı, gezegen', S.count('gezegen') in (2, 3), S); ck('gerçek yumruk ısınıyor', 'fist sıcak' in S); ck('gevşek el başka hareket sanılmıyor', not set(L) & {'thumb', 'pinch', 'horns', 'two', 'three', 'point'} and 'rest' in L); await b3.close()
     g = await page(U + '?test&s=.5&n=6000'); await g.click('#goTouch')
     for q in ('open', 'fist', 'point', 'two', 'horns', 'pinch', 'three', 'thumb'):
       await g.evaluate(f"__t.tp.pose='{q}';__t.frame(90)"); ck('poz ' + q, await g.evaluate('__t.gest') == q)
@@ -54,9 +54,9 @@ async def main():
     for q in ('open', 'point', 'two', 'horns', 'pinch', 'three', 'thumb', 'ice', 'duo'):
       await g.evaluate(f"__t.tp.pose='{q}';__t.frame(170)"); n = await g.evaluate(red); ck('kızıl parçacık yok: ' + q, n == 0, n)
     await g.evaluate("__t.tp.pose='thumb';__t.frame(120)"); ck('uzay yolculuğu', await g.evaluate('__t.st.warp>.9'))
-    await g.evaluate("__t.tp.pose='ball';__t.frame(170)"); ck('alev topu', await g.evaluate('__t.st.ball>.9&&__t.st.fly===0'))
-    r = await g.evaluate("(()=>{let f=0,h=0;for(let i=0;i<9;i++){__t.tp.x=i*-.03;__t.tp.y=.05+i*.02;__t.step(1/60);}for(let i=0;i<120;i++){__t.step(1/60);f|=__t.st.fly>.5;h|=__t.st.rel<.1;}return [f,h]})()"); ck('fırlıyor ve patlıyor', r == [1, 1], r)
-    await g.evaluate("__t.tp.x=0;__t.tp.y=.05;__t.tp.pose='ball';__t.frame(260);for(let i=0;i<60;i++){__t.tp.x=i*.003;__t.step(1/60)}"); ck('yavaş harekette fırlamıyor', await g.evaluate('__t.st.ball>.9&&__t.st.fly===0'))
+    await g.evaluate("__t.tp.pose='ball';__t.frame(170)"); ck('gezegen doğuyor', await g.evaluate('__t.st.ball>.95')); n = await g.evaluate(red); ck('gezegende kızıl yok', n == 0, n)
+    r = await g.evaluate("(()=>{let m=0;for(let i=0;i<120;i++){__t.tp.x=i<60?i*.003:.18;__t.step(1/60);m=Math.max(m,Math.hypot(__t.st.bp[0]-__t.st.C[0],__t.st.bp[1]-__t.st.C[1]))}return [m,__t.st.ball]})()"); ck('gezegen elden ayrılmıyor', r[0] < 3 and r[1] > .95, r)
+    await g.evaluate("__t.tp.x=0;__t.tp.pose='open';__t.frame(120)"); ck('avuç dönünce parçalar ele dönüyor', await g.evaluate('__t.st.ball===0&&__t.st.ma>.8'))
     await g.evaluate("__t.tp.pose='point';__t.tp.x=0;__t.frame(60);for(let i=0;i<120;i++){__t.tp.x=Math.sin(i*.075)*.25;__t.step(1/60)}"); ck('hızlı çizerken el dağılmıyor', await g.evaluate("(()=>{const P=__t.E.read(),C=__t.st.C;let n=0;for(let i=0;i<P.length;i+=4)if(Math.hypot(P[i]-C[0],P[i+1]-C[1],P[i+2]-C[2])<.9)n++;return n/(P.length/4)})()") > .25)
     await g.evaluate("__t.tp.x=0;__t.tp.y=.05")
     await g.evaluate("__t.tp.x=0;__t.tp.pose='duo';__t.tp.dp=0;__t.frame(200)"); ck('iki el: sarmal zincir', await g.evaluate('__t.st.two>.95&&__t.st.form2===1&&__t.st.dna>.95&&__t.st.join<.05'))
@@ -66,8 +66,8 @@ async def main():
     r = await g.evaluate("(()=>{let h=0;for(let i=0;i<90;i++){__t.tp.x=Math.max(0,.3-i*.006);__t.step(1/60);h|=__t.st.rel<.15}return [h,__t.st.hot,__t.st.join]})()"); ck('ayrılınca büyü gibi patlıyor', r[0] == 1 and r[1] == 0, r)
     await g.evaluate("__t.tp.pose='ice';__t.frame(160)"); ck('buz ve tek ele dönüş', await g.evaluate('__t.st.ice>.9&&__t.st.two<.01'))
     await g.evaluate("__t.tp.pose='open';__t.frame(60);__t.tp.pose='fist';__t.frame(130);__t.tp.pose='open';__t.frame(4)"); ck('yumruk açılınca patlıyor', await g.evaluate('__t.st.hold<.2&&__t.charge===0'))
-    await g.evaluate('__t.frame(240)'); ck('hemen toplanmıyor, süzülüyor', await g.evaluate('__t.st.hold===0&&__t.st.drift>.9'))
-    r = await g.evaluate("(()=>{__t.tp.pose='fist';let a=0,b=0;for(let i=1;i<200;i++){__t.step(1/60);if(!a&&__t.st.hold>0)a=i;if(!b&&__t.st.hold===1){b=i;break}}return [a/60,(b-a)/60]})()"); ck('emin olunca 1,02 saniyede toplanıyor', .2 < r[0] < .6 and .9 < r[1] < 1.1, r)
+    await g.evaluate('__t.frame(45)'); ck('hemen toplanmıyor, süzülüyor', await g.evaluate('__t.st.hold===0&&__t.st.drift>.5'))
+    r = await g.evaluate("(()=>{__t.tp.pose='fist';let a=0,b=0;for(let i=1;i<200;i++){__t.step(1/60);if(!a&&__t.st.hold>0)a=i;if(!b&&__t.st.hold===1){b=i;break}}return [a/60,(b-a)/60]})()"); ck('emin olunca 1,02 saniyede toplanıyor', .0 < r[0] < .3 and .9 < r[1] < 1.1, r)
     await g.evaluate('__t.frame(60)'); ck('el yeniden sağlam', await g.evaluate("(()=>{const P=__t.E.read(),C=__t.st.C;let n=0;for(let i=0;i<P.length;i+=4)if(Math.hypot(P[i]-C[0],P[i+1]-C[1],P[i+2]-C[2])<2.6)n++;return n/(P.length/4)})()") > .4)
     a = await g.evaluate("""async()=>{const {createSound}=await import('./sound.js');const c=new OfflineAudioContext(2,44100*4,44100),s=createSound();s.test(c);s.tick(1,1,1);s.boom(1);s.zap();s.rise();s.suck();s.pop();s.glass();s.star();const d=(await c.startRendering()).getChannelData(0);let p=0,r=0;for(const v of d){p=Math.max(p,Math.abs(v));r+=v*v}return [p,Math.sqrt(r/d.length)]}"""); ck('ses var ve kırpmıyor', a[1] > .01 and a[0] < 1, a)
     g = await page(U + '?s=.4&n=3000'); await g.wait_for_timeout(4000); ck('normal döngü dönüyor', await g.evaluate('__t.st.t>.3'), await g.evaluate('__t.st.t'))

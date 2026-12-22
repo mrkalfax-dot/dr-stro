@@ -7,14 +7,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0b0b0f">
 <title>TAARRUZ</title><meta name="apple-mobile-web-app-title" content="TAARRUZ">
 <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=3"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3"><link rel="manifest" href="manifest.webmanifest?v=4">
-<link rel="stylesheet" href="style.css?v=104">
+<link rel="stylesheet" href="style.css?v=105">
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="gl"></canvas>
 <main id="intro">
   <h1>TAARRUZ</h1>
-  <p>Elini göster, parçacıklar elin olsun.<br>Avucunu yukarı çevir, alev topu büyüsün, sonra savur.</p>
+  <p>Elini göster, parçacıklar elin olsun.<br>Avucunu yukarı çevir, üstünde gezegen dönsün.</p>
   <button id="goCam" class="big">Kamerayla başla</button>
   <button id="goTouch" class="lnk">Kamerasız, dokunarak dene</button>
   <small>Görüntün ekranda görünmez, kaydedilmez, telefonundan çıkmaz.</small>
@@ -26,7 +26,7 @@
     <button data-g="open" data-h="Açık el: çevrende büyü halkaları döner."><svg viewBox="0 0 24 24"><path d="M7 13V7.500M10 11.500V4.500M13 11.500V4M16 12V5.500M7 13l-2.600-2.200M7 13c0 4.500 1.500 7 5 7 3 0 5-2 5-6v-2"/></svg><span>Açık el</span></button>
     <button data-g="fist" data-h="Yumruk: sıktıkça ısınır, açınca patlar."><svg viewBox="0 0 24 24"><path d="M6 11.500c0-2 1.200-3.500 3-3.500h5.500c2 0 3.500 1.500 3.500 3.500V14c0 3.200-2 5.500-5.500 5.500S6 17.500 6 14.500zM9 8v4M12 8v4M15 8.200V12"/></svg><span>Yumruk</span></button>
     <button data-g="duo" data-h="İki el: avuçlarını aç, birleştir, yavaşça ayır. Tek parmak gösterirsen yalnız o parmaklar bağlanır."><svg viewBox="0 0 24 24"><path d="M4 8v5.500c0 2.500 1 4 2.500 5M20 8v5.500c0 2.500-1 4-2.500 5M7 12c2-2.600 3.500 2.600 5 0s3 2.600 5 0"/></svg><span>İki el</span></button>
-    <button data-g="ball" data-h="Alev topu: avucunu yukarı aç, bekle, sonra elini savurup fırlat."><svg viewBox="0 0 24 24"><path d="M12 3.500c.8 3 4.800 4.700 4.800 9A4.900 4.900 0 0 1 12 17.500a4.900 4.900 0 0 1-4.800-5c0-2 1.100-3 2-4.300.5 1.300 1.200 1.700 1.700 1.800C10.700 7.500 11 5.500 12 3.500z"/><path d="M6 20.500h12"/></svg><span>Alev topu</span></button>
+    <button data-g="ball" data-h="Gezegen: avucunu yukarı çevir, üstünde bir gezegen dönsün. Elini oynat, eğilip hızlansın."><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.500"/><path d="M8 14.500c-3 1.700-5 2.600-5.500 1.800C1.800 15 6 11.500 12 8.500s9.500-3.500 9.800-2.500c.3.900-1.800 2.900-5.300 5"/></svg><span>Gezegen</span></button>
     <button data-g="thumb" data-h="Başparmak: yıldızların arasından uçarsın."><svg viewBox="0 0 24 24"><path d="M12 12L4 5M12 12l8-7M12 12L4 19M12 12l8 7M12 12V3.500M12 12v8.500"/><circle cx="12" cy="12" r="1.500"/></svg><span>Uzay</span></button>
     <button data-g="pinch" data-h="Tutam: iki parmağını birleştir, ucunda disk döner. Ayır, saçılsın."><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="3.800" transform="rotate(-18 12 12)"/></svg><span>Tutam</span></button>
     <button data-g="three" data-h="Üç parmak: yerden hortum yükselir."><svg viewBox="0 0 24 24"><path d="M4 5h16M6 9h12M8.500 13h7M10.500 17h4M12 20.500h1"/></svg><span>Hortum</span></button>
@@ -38,6 +38,6 @@
   <button id="miniB" aria-label="Basılı tut: tanı raporunu kopyala"><canvas id="mini" width="132" height="132"></canvas><span id="miniT">hazırlanıyor</span></button>
 </div>
 <noscript>Bu oyun JavaScript ister.</noscript>
-<script type="module" src="main.js?v=104"></script>
+<script type="module" src="main.js?v=105"></script>
 </body>
 </html>

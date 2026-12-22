@@ -48,7 +48,7 @@ export const SIM = H + HAND + `
 in vec4 aP,aV,aN,aS,aH;
 out vec4 oP,oV,oN;
 uniform float uT,uDt,uForm,uHeat,uKick,uHold,uField,uTrailW,uFloor,uSpin,uSpeed,uTight,uCount,uWide;
-uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; uniform float uTf,uBall,uFly,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot; uniform vec3 uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
+uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; uniform float uTf,uBall,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot; uniform vec3 uPr,uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
 vec3 flow(vec3 p,float t){return vec3(sin(p.y*1.9+t)+cos(p.z*2.3-t*.7),sin(p.z*2.1+t*1.1)+cos(p.x*1.7+t*.6),sin(p.x*2.2-t*.9)+cos(p.y*1.8+t*.8));}
 float hsh(float x){return fract(sin(x*91.17)*4371.3);}
 // çizgi: yaşa göre geçmiş; 0 parmak ucu, 1 kuyruğun sonu
@@ -93,7 +93,7 @@ void main(){
   }
   bool sB=role<.5&&fract(aS.x*57.31+aS.z*13.7)<.5*uTwo; if(sB)hB=1;
   float jw=0., bh=0.; float fm=sB?uForm2:uForm, hh=sB?uHeat2:uHeat, bt=0.; vec3 hc=sB?uC2:uC, hcq=sB?uC2q:uCq;
-  vec3 T=G, Tp=G; vec3 tn=vec3(0,1,0);
+  vec3 T=G, Tp=G; vec3 tn=vec3(0,1,0), pnn=vec3(0.);
   vec3 ax=normalize(uAx), e1=normalize(cross(ax,vec3(.03,.1,1.))), e2=cross(ax,e1);
   if(role<.5){
     int part=int(aH.x+.5);
@@ -174,15 +174,16 @@ void main(){
     // uzay yolculuğu: yıldızlar elin arkasından gelip yanından geçer
     if(uWarp>.001){ float k=fract(aS.y+uT*(.60+.28*aS.w)), rr=(.75+3.6*sqrt(aS.z)); vec3 f=vec3(cs(aS.x*6.2832)*rr,mix(-15.,uCz-4.6,k)); a=mix(a,f,uWarp); }
     vec3 mvv=mix(uC-uCq,uC2-uC2q,bt)*(1.-tw)*(1.-uTor)*(1.-jw)*(1.-uWarp);
-    // alev topu: avuçta döner, dilleri yukarı yalar; fırlatılınca kuyruklu yıldız olur
+    // gezegen: dolu küre, araları boş iki halka (içteki hızlı döner) ve bir uydu. bh: 0 küre, 1 halka, 2 uydu
     if(uBall>.001){
-      vec3 d=normalize(vec3(aS.x,aS.y,fract(aS.z*11.3))-.5+1e-4); float q=pow(aS.w,.45), sp=uT*(5.-2.5*q)+aS.z*6.;
-      d.xz=mat2(cos(sp),sin(sp),-sin(sp),cos(sp))*d.xz;
-      vec3 f=d*uBr*q; float h1=fract(aS.w*31.7), k=fract(uT*1.4+aS.z*9.), lk=step(.62,h1)*(1.-uFly), nr=1.-k*k; vec3 sw=vec3(sin(uT*7.+k*5.+floor(h1*20.)),0.,cos(uT*6.+k*4.+floor(h1*20.)))*uBr*.28*k; f=mix(f,vec3(f.x*nr,f.y*.55+k*uBr*(1.1+1.5*aS.x),f.z*nr)+sw,lk); bh=lk*k;
-      f+=flow(f*5.+aS.xyz,uT*5.)*.022;
-      float tq=pow(aS.y,2.2)*.62*uFly; vec3 cen=uFly>0.?path(tq):uBp; f=cen+f*(1.-tq*.9)+flow(cen*3.+aS.xyz*2.,uT*3.)*.10*tq;
-      a=mix(a,f,uBall); mvv=mix(mvv,uBp-uBq,uBall);
+      float h1=fract(aS.w*31.7), an=aS.x*6.2832; vec3 f,nf=vec3(0,1,0);
+      if(h1<.50){ float y=aS.y*2.-1., rr=sqrt(1.-y*y), sp=an+uPr.x*(1.+.35*cos(y*9.)); f=vec3(cos(sp)*rr,y,sin(sp)*rr)*uBr*(.985+.03*sin(y*17.)); nf=f; }
+      else if(h1<.93){ float q=aS.y; q=q<.62?1.42+q/.62*.42:1.97+(q-.62)/.38*.30; float sp=an+uPr.x*2.6/pow(q,1.5); f=vec3(cos(sp)*q,(aS.z-.5)*.035,sin(sp)*q)*uBr; bh=1.; }
+      else { float y=aS.y*2.-1., rr=sqrt(1.-y*y), o=uPr.x*.62; f=vec3(cos(an)*rr,y,sin(an)*rr)*uBr*.17; nf=f; f+=vec3(cos(o)*2.75,sin(o)*.55,sin(o)*2.75)*uBr; bh=2.; }
+      float ax=.42+uPr.y, az=-.36+uPr.z; f.yz=mat2(cos(ax),sin(ax),-sin(ax),cos(ax))*f.yz; f.xy=mat2(cos(az),sin(az),-sin(az),cos(az))*f.xy; nf.yz=mat2(cos(ax),sin(ax),-sin(ax),cos(ax))*nf.yz; nf.xy=mat2(cos(az),sin(az),-sin(az),cos(az))*nf.xy; pnn=normalize(nf);
+      a=mix(a,uBp+f,uBall); mvv=mix(mvv,uBp-uBq,uBall);
     }
+
     T=mix(G,a,w); Tp=T-mvv*w;
   }else{
     if(uTrailW>.001&&aS.w>.25){ vec4 q=vec4(aS.x,aS.z,aS.y,aS.w); T=mix(T,silk(q,pow(aS.z,.9)),uTrailW); }
@@ -226,12 +227,12 @@ void main(){
   float crack=smoothstep(.30,1.05,.40+.26*(sin(aH.y*8.+aH.x*4.1+uT*1.3)+sin(aH.z*13.+aH.x*2.3-uT*.9)+.6*sin(aH.y*17.-aH.z*21.+aH.x))+hh*.30);
   float ht=role<.5?hh*crack*w*(part16*.55+.45):0.;
   if(role>.5&&role<1.5){
-    float fire=uBall*(1.42-.50*min(length(p-uBp)/max(uBr,.05),1.)*(1.-uFly)-.85*bh-.55*pow(aS.y,2.)*uFly);
     float glow=max(max(uMa*(.02+.13*step(.50,aS.x)*step(aS.x,.68)),uTwo*mix(.05+.12*step(.60,aS.x)*step(.5,aS.w)*uDna,.04+.16*uJp*step(aS.z,.5),uJoin)),max(max(jw*.22,uPw*.45*(1.-smoothstep(.10,.42,length(p-uPp)))),max(uWarp*.30,uTrailW*.40*exp(-aS.y*7.))));
-    ht=uBall>.02?fire:-glow*w;
+    glow=mix(glow,bh<.5?.05*step(.93,aS.z):bh<1.5?.09*step(.80,aS.z)*step(aS.y,.62):.10,uBall); ht=-glow*w;
   } else if(role>1.5) ht=-uWarp*.25*step(.35,aS.z);
   if(uDrift>.5&&role<1.5) ht=min(ht,-.45*step(.88,aS.w)*(.5+.5*sin(uT*2.3+aS.x*60.)));
   heat+=(ht-heat)*(1.-exp(-uDt*(ht>heat?5.:1.5)));
+  if(dot(pnn,pnn)>.1) tn=normalize(mix(tn,pnn,uBall));
   n=normalize(mix(n,tn,1.-exp(-uDt*14.))+1e-5);
   if(role>1.5) n=normalize(vec3(aS.x-.5,aS.w-.5,aS.z-.5)+1e-4);
   oP=vec4(p,heat); oV=vec4(v,lock); oN=vec4(n,role);
@@ -269,7 +270,7 @@ void main(){
   gl_Position=uVP*vec4(w,1.);
 }`;
 export const SHARD_F = H + LIGHT + `
-in vec3 vW,vN; in vec4 vD; in float vZ,vI; out vec4 o;
+in vec3 vW,vN; in vec4 vD; in float vZ,vI; out vec4 o; uniform float uPl;
 void main(){
   vec3 V=normalize(uCam-vW), F=normalize(cross(dFdx(vW),dFdy(vW)));
   if(dot(F,V)<0.)F=-F;
@@ -285,6 +286,7 @@ void main(){
   float ao=mix(1.,.45+.55*smoothstep(-.6,.6,vN.y*.5+dot(vN,V)*.6),vD.y);
   ao*=mix(.30,1.,smoothstep(uFloor-.05,uFloor+.8,vW.y));
   c+=vec3(.05,.22,.40)*vI*fr*2.2; c*=ao; c+=vec3(.02,.10,.20)*vI*(1.-ao); float gw=max(-vD.x,0.), fh=max(vD.x,0.); c*=1.-.90*smoothstep(0.,.75,fh); c+=ember(fh*mix(1.,.80,step(.5,role)))+vec3(1.0,.90,.70)*gw*(.75+gw*.7);
+  if(role>.5&&role<1.5) c*=mix(1.,(.07+.75*smoothstep(-.30,.85,dot(vN,normalize(vec3(-.62,.55,.56)))))*(.74+.26*sin(t*44.)),uPl); // gezegenin aydınlık ve gölge yüzü, kuşakları
   float fog=smoothstep(uFocus+.6,uFocus+7.,vZ); c=mix(c,uTint,fog*.8);
   o=vec4(c,coc(vZ));
 }`;
