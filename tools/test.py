@@ -35,7 +35,7 @@ async def main():
       b2 = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS[:-1] + ['--use-file-for-fake-video-capture=' + os.path.abspath(sys.argv[2])]); g = await b2.new_page(); await g.goto(U + '?test&s=.5&n=6000'); await g.click('#goCam')
       for _ in range(80):
         await g.wait_for_timeout(250)
-        if await g.evaluate('(__t.trk.two||0)>12'): break
+        if await g.evaluate('__t.frame(2,1/40),(__t.trk.two||0)>12'): break
       for _ in range(40): await g.evaluate('__t.frame(4,1/40)'); await g.wait_for_timeout(20)
       r = await g.evaluate('[__t.trk.two,__t.trk.reads,__t.st.two]'); ck('gerçek iki el, köprü', r[0] > 12 and r[2] > .9, r); await b2.close()
     if len(sys.argv) > 3: # gevşek el, avuç yukarı, savurma, yumruk, açık el: gerçek el fotoğraflarından kurulmuş kamera

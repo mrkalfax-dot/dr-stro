@@ -1,7 +1,7 @@
 import { createEngine } from './engine.js';
 import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
 import { createSound } from './sound.js';
-const VER = 'v105', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+const VER = 'v106', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
@@ -16,7 +16,7 @@ const snd = createSound(), video = $('#cam');
 // ---- durum
 const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, arc: new Float32Array(1800 * 4), arcN: 0 };
 // her el için ayrı kayıt; tek el varken o el hep 0 numaradadır
-const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, dir: 0, charge: 0, fistT: -9, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
+const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, fistT: -9, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
 let h = [newHand(), newHand()], ansT = -1e9; // el ancak model 'yok' dediğinde yok sayılır; okumanın gecikmesi eli düşürmez
 const handHere = o => { const n = performance.now(); return o.had ? n - ansT < 1500 : n - o.seenT < 300; };
 let live = 'demo', gest = 'none', slow = 1, demoT = 0, arcT = 0, iceT = 0, gustT = 0, soloT = 0, seqT = -9, fistSeen = -9, drift = 0, driftT = 0, intentT = 0, gatherT = 9, driftG = '', noteT = 0, jmode = 0, jT = 0, jcd = 0, stick = 0, apartT = 0, fkey = '', fkT = 0, warpOn = 0, trA = 0, trail0 = false, upT = 0, bmode = 0, bLost = 0, bReady = 0, calm = 0, bvel = [0, 0, 0], roll = 0;
@@ -44,17 +44,17 @@ let n2 = 0; const trk = createTracker(video, (d, now) => {
   to.forEach((x, i) => { h[i].had = !!x; if (x) feed(h[i], x, now); });
 });
 function feed(o, d, now) {
-  const dt = Math.min(.2, Math.max(.008, (now - o.lastR) / 1000)), fl = o.fl; if (now - o.lastR > 500) fl.forEach(f => f.reset()); o.lastR = now; o.raw = d.lm; o.ix = d.ix; o.iy = d.iy;
+  const cap = now - (trk.lat || 0), raw = cap - o.lastR, dt = Math.min(.2, Math.max(.008, raw / 1000)), fl = o.fl; if (raw > 500) fl.forEach(f => f.reset()); o.lastR = cap; /* zaman, karenin çekildiği andır */ o.raw = d.lm; o.ix = d.ix; o.iy = d.iy;
   const W = d.wl.map((p, i) => [-fl[i * 3].f(p.x, dt), -fl[i * 3 + 1].f(p.y, dt), -fl[i * 3 + 2].f(p.z, dt)]);
   const pd = palmDir(d.wl.map(p => [p.x, p.y, p.z]), d.side), ka = Math.min(1, dt * 7); o.face += (pd[2] - o.face) * ka; o.up += (-pd[1] - o.up) * ka;
   const L = d.lm, asp = trk.aspect(), D = (a, b) => Math.hypot((L[a].x - L[b].x) * asp, L[a].y - L[b].y), ap = Math.max(D(0, 9), D(5, 17) * 1.35);
   const vw = E.cam.viewW, vh = E.cam.viewH, X = fl[63].f((.5 - d.ix) * vw * 1.15, dt), Y = fl[64].f((.52 - d.iy) * vh * .62, dt), Z = fl[65].f(Math.max(-1.2, Math.min(1.3, (ap - .36) * 3.4)), dt), lim = vw * (.34 + .03 * st.two);
   const g0 = o.goal.slice(); place(o.goal, W, Math.max(-lim, Math.min(lim, X)), Math.max(E.cam.floor + 1.0, Math.min(vh * .27, Y + .1)), Z * (1 - .5 * st.two));
-  if (dt < .12) for (let i = 0; i < 63; i++) { const v = (o.goal[i] - g0[i]) / dt; o.gv[i] += (Math.max(-14, Math.min(14, v)) - o.gv[i]) * .5; } else o.gv.fill(0);
+  if (raw < 350) { const a = 1 - Math.exp(-dt / .045); for (let i = 0; i < 63; i++) { const v = (o.goal[i] - g0[i]) / dt; o.gv[i] += (Math.max(-14, Math.min(14, v)) - o.gv[i]) * a; } } else o.gv.fill(0); o.step += (dt - o.step) * .2;
   ext(o, W);
   // Her okuma bir oydur. Hareket ancak yeterince uzun ve en az iki okuma boyunca net görülünce değişir; tek tük yanlış okuma sayacı silmez, azaltır.
   const g = classify(W), w = Math.min(.09, dt); for (const k in o.sc) if (k !== g) { o.sc[k] *= .45; if (o.sc[k] < .01) { delete o.sc[k]; delete o.rd[k]; } }
-  o.sc[g] = Math.min(.8, (o.sc[g] || 0) + w); o.rd[g] = (o.rd[g] || 0) + 1; o.seenT = now; o.lat = Math.min(.09, (trk.lat || 0) / 1000);
+  o.sc[g] = Math.min(.8, (o.sc[g] || 0) + w); o.rd[g] = (o.rd[g] || 0) + 1; o.seenT = now; 
   if (g !== o.gest && o.rd[g] > 1 && o.sc[g] >= (NEED[g] || .17)) o.sure = g || (o.sc[''] > .5 ? 'rest' : o.sure); else if (g === o.gest) o.sure = g;
 }
 // hangi parmak yeni açıldı
@@ -128,7 +128,7 @@ function step(rawDt) {
   st.Q.set(st.J); st.Cq = st.C.slice(); st.C2q = st.C2.slice(); st.Eq.set(st.E);
   calm = e(calm, bmode ? 1 : 0, bmode ? 5 : 7);
   h.forEach((o, s) => {
-    const lead = live === 'cam' && o.had ? Math.min(.085, (performance.now() - o.seenT) / 1000 + o.lat * .8) * .8 * (1 - calm) : 0, J = st.J.subarray(s * 63, s * 63 + 63), Q = st.Q.subarray(s * 63, s * 63 + 63), C = s ? st.C2 : st.C, k = o.form < .02 ? 1 : 1 - Math.exp(-rawDt * (live === 'cam' ? 30 - 21 * calm : 12)); let mv = 0;
+    const age = Math.min(.5, Math.max(0, (performance.now() - o.lastR) / 1000)), lead = live === 'cam' && o.had ? .13 * (1 - Math.exp(-age / .13)) * .9 * (1 - calm) : 0, J = st.J.subarray(s * 63, s * 63 + 63), Q = st.Q.subarray(s * 63, s * 63 + 63), C = s ? st.C2 : st.C, k = o.form < .02 ? 1 : 1 - Math.exp(-rawDt * (live === 'cam' ? Math.max(14, Math.min(30, 1 / Math.max(.02, o.step))) * (1 - .7 * calm) : 12)); let mv = 0;
     if (o.here || live !== 'cam') for (let i = 0; i < 63; i++) { const d = (o.goal[i] + o.gv[i] * lead - J[i]) * k; J[i] += d; if (i >= 27 && i < 30) mv += d * d; }
     if (o.form < .02) Q.set(J); if (!s) st.speed += (Math.sqrt(mv) / Math.max(rawDt, .004) - st.speed) * .25;
     const c0 = C.slice(); for (let a = 0; a < 3; a++) { C[a] = (J[a] + J[15 + a] + J[27 + a] + J[39 + a] + J[51 + a]) / 5; o.vel[a] += ((C[a] - c0[a]) / Math.max(rawDt, .004) - o.vel[a]) * .4; } o.C = C.slice(); if (o.form < .02) { if (s) st.C2q = C.slice(); else st.Cq = C.slice(); o.vel.fill(0); }
@@ -212,6 +212,8 @@ function easeHand() {
   if (hs >= 5 && lv < 4) { hTry = { ms: trk.ms, lv }; hN = 0; setLv(Math.min(LAD.length - 1, lv + 2)); }
 }
 setInterval(easeHand, 1000);
+// İkinci eli aramak bir okumayı iki kat uzatır. Parmak hareketliyken hiç aranmaz, dururken seyrek, avuç açıkken sık aranır.
+setInterval(() => { const o = h[0], v = Math.hypot(...o.vel) / (st.S * .083); trk.scout = live !== 'cam' || !o.here || bmode ? 1e9 : o.gest === 'open' || o.gest === 'rest' ? (v > 2.5 ? 2000 : 800) : v > .5 ? 1e9 : 1500; }, 100);
 function loop(t) {
   requestAnimationFrame(loop); if (document.hidden) { lastT = t; return; } const d = Math.min(100, t - lastT || 16); lastT = t;
   sd = d < sd * 1.5 && d > sd * .5 ? sd + (d - sd) * .12 : d; const c0 = performance.now(); // küçük zamanlama titremeleri harekete yansımasın
@@ -239,7 +241,7 @@ const cvs = $('#gl'); let pd = null;
 cvs.addEventListener('pointerdown', e => { if (live !== 'touch') return; pd = { x: e.clientX, y: e.clientY, m: 0, back: tp.pose === 'fist' ? 'open' : tp.pose }; pd.t = setTimeout(() => { if (pd && pd.m < 14) { pd.f = 1; tp.pose = 'fist'; } }, 160); });
 addEventListener('pointermove', e => { if (!pd) return; pd.m += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); tp.x = Math.max(-.32, Math.min(.32, (e.clientX / innerWidth - .5))); tp.y = Math.max(-.2, Math.min(.27, (.5 - e.clientY / innerHeight) * .7)); });
 const up = () => { if (!pd) return; clearTimeout(pd.t); if (pd.f) tp.pose = pd.back; pd = null; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-const diag = () => `TAARRUZ ${VER} · ${new Date().toLocaleString('tr-TR')}\n${navigator.userAgent}\nekran ${innerWidth}×${innerHeight} · oran ${dpr} · ${E.info()}\n${fps.toFixed(0)} fps · ${E.count} parçacık · basamak ${lv}${locked ? ' sabit' : ''} · takılma %${jank.toFixed(1)} · en uzun kare ${worst.toFixed(0)} ms · işlemci ${cpu.toFixed(1)} ms\nel: ${trk.state} · ${trk.mode} · ${trk.rate.toFixed(0)}/sn · ${trk.ms.toFixed(0)} ms · kopma ${trk.gaps || 0} · kare alma ${trk.grab.toFixed(1)} ms · ${trk.found}/${trk.reads} bulundu · iki el ${trk.two || 0} · video ${video.videoWidth}×${video.videoHeight}\navuç yukarı ${h[0].up.toFixed(2)} · yüz ${h[0].face.toFixed(2)} · son: ${glog.join(' ')}\nses ${snd.state} · hata: ${trk.err || loop.e || 'yok'}`;
+const diag = () => `TAARRUZ ${VER} · ${new Date().toLocaleString('tr-TR')}\n${navigator.userAgent}\nekran ${innerWidth}×${innerHeight} · oran ${dpr} · ${E.info()}\n${fps.toFixed(0)} fps · ${E.count} parçacık · basamak ${lv}${locked ? ' sabit' : ''} · takılma %${jank.toFixed(1)} · en uzun kare ${worst.toFixed(0)} ms · işlemci ${cpu.toFixed(1)} ms\nel: ${trk.state} · ${trk.mode} · ${trk.rate.toFixed(0)}/sn · ${trk.ms.toFixed(0)} ms · kopma ${trk.gaps || 0} · elliyken ${trk.msH.toFixed(0)} ms · en uzun ${trk.maxH.toFixed(0)} ms · yeniden bulma ${trk.again} · hafifletme ${hTry ? 'deneniyor' : hOff ? 'işe yaramadı' : '-'} · kare alma ${trk.grab.toFixed(1)} ms · ${trk.found}/${trk.reads} bulundu · iki el ${trk.two || 0} · video ${video.videoWidth}×${video.videoHeight}\navuç yukarı ${h[0].up.toFixed(2)} · yüz ${h[0].face.toFixed(2)} · son: ${glog.join(' ')}\nses ${snd.state} · hata: ${trk.err || loop.e || 'yok'}`;
 // tanı raporu yanlışlıkla kopyalanmasın: kutuya bir saniye basılı tutmak gerekir
 $('#miniB').addEventListener('pointerdown', () => { $('#miniB').dataset.t = performance.now(); }); $('#miniB').addEventListener('click', async () => { if (performance.now() - +$('#miniB').dataset.t < 700) return; const d = diag(); try { await navigator.clipboard.writeText(d); msg('Tanı raporu kopyalandı', 2500); } catch (e) { msg(d, 15000); } });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { E.resize(); settle = 1; }, 150); });
