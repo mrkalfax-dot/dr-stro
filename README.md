@@ -1,17 +1,8 @@
 # TAARRUZ
 
-El hareketleriyle oynanan büyü oyunu. Kamera elini algılar; açık el kalkan, iki el mandala, işaret parmağıyla havaya rün çizilir. Kamerasız da dokunarak oynanır.
+Elini kameraya göster, parçacıklar elin olsun. Tarayıcıda çalışır: https://mrkalfax-dot.github.io/dr-stro/
 
-Oyna: https://mrkalfax-dot.github.io/dr-stro/
-
-Kamera görüntüsü cihazdan çıkmaz ve ekranda gösterilmez.
-
-## Bu sürüm
-
-Oyun motoru ilk sürümün kendisidir. Üstüne yalnızca menü düzeni konmuştur: beş düğmeli alt çubuk, sekmeli ve alta sığan paneller, tek "Karıştır" düğmesi, alta sığan oyun menüsü. Ad ve logo TAARRUZ'dur.
-
-## Geliştirme
-
-- `python3 tools/audit.py` her kaydırıcıyı, her düğmeyi, her sekmeyi, varsayılana dönüşü ve ayarların kalıcılığını kontrol eder.
-- `python3 tools/smoke.py` menüleri, oyun modlarını, büyüleri ve rünleri başsız tarayıcıda oynar.
-- `python3 tools/hand-test.py` el takibini sahte el noktalarıyla sürer (kamera modeli gerekmez).
+- `main.js` oyun döngüsü ve jestler · `engine.js` + `shaders.js` WebGL2 parçacık motoru · `hand.js` + `hand-worker.js` el okuma · `sound.js` ses
+- `mp/` Google MediaPipe el modeli ve kütüphanesi (Apache 2.0), depodan yüklenir; dışarıya bağlantı yoktur
+- `tools/test.py el-videosu.mjpeg` gerçek modelle uçtan uca test
+- `eski/` önceki sürüm (v30): https://mrkalfax-dot.github.io/dr-stro/eski/

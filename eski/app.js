@@ -4001,7 +4001,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason
     // yükleniyordu; kamera izni penceresi de bir güncelleme kontrolü tetiklediği için izni
     // verir vermez oyun başa sarıyor, izni ikinci kez vermek gerekiyordu. Kendi dosyalarımız
     // zaten ağdan taze geldiği için yenilemeye gerek yok.
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+    // eski sürüm yalnızca saklanıyor; servis işçisi yok
   }
   fxInit();
   let why = '';

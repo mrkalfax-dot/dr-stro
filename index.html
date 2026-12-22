@@ -3,133 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#04050c">
-<title>TAARRUZ</title>
-<meta name="apple-mobile-web-app-title" content="TAARRUZ">
-<link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=3">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3">
-<link rel="manifest" href="manifest.webmanifest?v=3">
-<link rel="stylesheet" href="style.css?v=30">
-<style>
-.introLogo{display:block;width:min(150px,34vw);height:auto;margin:0 auto 6px;filter:drop-shadow(0 0 18px rgba(60,255,140,.45));animation:logoIn 1.1s cubic-bezier(.2,.8,.2,1) both,logoGlow 3.2s ease-in-out 1.1s infinite alternate}
-@keyframes logoIn{from{opacity:0;transform:scale(.6) rotate(-30deg)}to{opacity:1;transform:none}}
-@keyframes logoGlow{from{filter:drop-shadow(0 0 12px rgba(60,255,140,.35))}to{filter:drop-shadow(0 0 26px rgba(110,255,170,.75))}}
-@media (max-height:520px){.introLogo{width:84px;margin-bottom:2px}}
-.tut{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 14px);display:flex;justify-content:center;pointer-events:none;z-index:11;opacity:0;transform:translateY(-10px);transition:opacity .35s,transform .35s}
-.tut.show{opacity:1;transform:none}
-.tutBox{pointer-events:auto;max-width:min(420px,88vw);background:rgba(12,10,24,.72);border:1px solid rgba(255,190,110,.35);border-radius:16px;padding:12px 16px;text-align:center;color:#f4ead8;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 24px rgba(255,140,40,.18)}
-.tutIc{display:block;font-size:30px;line-height:1.1;margin-bottom:4px}
-.tutTx{margin:0 0 8px;font-size:15px;line-height:1.4}
-.tutBox>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.tutN{opacity:.6;font-size:12px}
-.tutSkip{padding:4px 12px;font-size:13px}
-</style>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0b0b0f">
+<title>TAARRUZ</title><meta name="apple-mobile-web-app-title" content="TAARRUZ">
+<link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=3"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3"><link rel="manifest" href="manifest.webmanifest?v=4">
+<link rel="stylesheet" href="style.css?v=100">
 </head>
 <body>
-<div id="stage"></div>
 <video id="cam" playsinline muted autoplay></video>
-
-<div id="chip" class="chip"></div>
-<div id="msg" class="msg"></div>
-
-<div id="intro" class="intro">
-  <div class="introBox">
-    <img class="introLogo" src="logo.svg?v=3" alt="TAARRUZ logosu" width="150" height="150">
-    <h1>TAARRUZ</h1>
-    <p>Elini aç, avucunda dönen bir büyü kalkanı belirsin. İki elini aç, mandala kurulsun. Havada daire çiz, bir geçit açılsın. İşaret parmağınla havaya işaret çiz, büyü yap.</p>
-    <button id="goCam" class="big">El takibiyle başla</button>
-    <button id="goTouch" class="ghost">Kamerasız dene (dokunarak)</button>
-    <small>Kamera yalnızca elini algılamak için açılır. Görüntün ekranda hiç görünmez ve cihazından çıkmaz.</small>
-  </div>
+<canvas id="gl"></canvas>
+<main id="intro">
+  <h1>TAARRUZ</h1>
+  <p>Elini göster, parçacıklar elin olsun.<br>Yumruğunu sık, ısınsın. Aç, patlasın.</p>
+  <button id="goCam" class="big">Kamerayla başla</button>
+  <button id="goTouch" class="lnk">Kamerasız, dokunarak dene</button>
+  <small>Görüntün ekranda görünmez, kaydedilmez, telefonundan çıkmaz.</small>
+</main>
+<div id="top"><button id="bBack" aria-label="Başa dön"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="bSnd" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="w" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button></div>
+<div id="msg" role="status"></div>
+<div id="dock">
+  <nav id="gs">
+    <button data-g="open" data-h="Açık el: parçacıklar çevrende döner."><svg viewBox="0 0 24 24"><path d="M7 13V7.500M10 11.500V4.500M13 11.500V4M16 12V5.500M7 13l-2.600-2.200M7 13c0 4.500 1.500 7 5 7 3 0 5-2 5-6v-2"/></svg><span>Açık el</span></button>
+    <button data-g="fist" data-h="Yumruk: sıktıkça ısınır, açınca patlar."><svg viewBox="0 0 24 24"><path d="M6 11.500c0-2 1.200-3.500 3-3.500h5.500c2 0 3.500 1.500 3.500 3.500V14c0 3.200-2 5.500-5.500 5.500S6 17.500 6 14.500zM9 8v4M12 8v4M15 8.200V12"/></svg><span>Yumruk</span></button>
+    <button data-g="point" data-h="İşaret: akış parmağının peşinden gelir."><svg viewBox="0 0 24 24"><path d="M9.500 12V4.500M9.500 11h5.500c1.800 0 2.800 1.200 2.800 3 0 3.400-2 5.500-5 5.500s-5-2-5.300-5L7 12.500"/></svg><span>İşaret</span></button>
+    <button data-g="two" data-h="İki parmak: aralarında şimşek çakar."><svg viewBox="0 0 24 24"><path d="M9.500 12L7.500 4.500M12.500 11.500L15 4M8 13.500c0 3.500 1.800 6 4.800 6s5-2.200 5-5.500c0-1.800-1-3-2.800-3h-5"/></svg><span>Şimşek</span></button>
+    <button data-g="horns" data-h="İşaret ve serçe: elin manyetik alana dönüşür."><svg viewBox="0 0 24 24"><path d="M8 12.500V4.500M16.500 12.500V6M8 12.500c0 4 1.500 7 4.500 7s4.500-2.500 4.500-6.500c0-1.500-1-2.500-2.500-2.500H10c-1.200 0-2 .8-2 2"/></svg><span>Alan</span></button>
+  </nav>
+  <button id="miniB" aria-label="Tanı raporunu kopyala"><canvas id="mini" width="132" height="132"></canvas><span id="miniT">yükleniyor</span></button>
 </div>
-
-<button id="bMenu" class="menuBtn" title="Menü" aria-label="Menüyü aç veya kapat"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>
-<nav id="bar" class="bar">
-  <button id="bCam" title="El takibi"><svg viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.6L8 13"/></svg><span>El takibi</span></button>
-    <button id="bPal" title="Görünüm"><i id="palDot" class="dot"></i><span>Görünüm</span></button>
-    <button id="bSet" title="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ayar</span></button>
-</nav>
-
-
-<section id="shPal" class="sheet">
-  <header>Görünüm <small>Şu an: <b id="shapeName">Küre</b></small></header>
-  <div class="tabs"><button class="on" data-t="lkShape">Şekil</button><button data-t="lkPal">Parçacık ve renk</button></div>
-  <div id="lkShape" class="tab on">
-  <div class="row"><button id="bShuf" class="ghost wide">Karıştır</button></div>
-  <div id="shapeGrid" class="grid"></div>
-  </div>
-  <div id="lkPal" class="tab">
-  <div class="row"><button id="bPshuf" class="ghost wide">Karıştır</button></div>
-  <p class="sub">Parçacık türü</p>
-  <div id="typeGrid" class="grid types"></div>
-  <p class="sub">Renk</p>
-  <div id="palGrid" class="grid pal"></div>
-  </div>
-</section>
-
-<section id="shSet" class="sheet">
-  <header>Ayarlar</header>
-  <div class="tabs"><button class="on" data-t="stSes">Ses</button><button data-t="stEl">El ve ekran</button></div>
-  <div id="stSes" class="tab on">
-  <p class="hint">Çubukları parmağınla sürükle. Dokunmak değeri oynatmaz.</p>
-  <label class="set" data-k="vol">Efekt sesi <b></b><input type="range" min="0" max="1" step="0.05"><i>Hareket, patlama ve geçit sesleri. Elin dururken ses çıkmaz.</i></label>
-  <label class="set" data-k="music">Ortam müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Arkada çalan yumuşak çan müziği. Sıfırda kapalıdır.</i></label>
-  <label class="set" data-k="gmus">Oyun müziği <b></b><input type="range" min="0" max="1" step="0.05"><i>Yalnızca oyun sırasında çalan davul ve bas. Sıfırda kapalıdır.</i></label>
-  <div class="row"><button id="bMcol" class="ghost">Mühür rengi: ateş</button><button id="bCvd" class="ghost">Renk dostu büyü renkleri kapalı</button></div>
-  </div>
-  <div id="stEl" class="tab">
-  <label class="set camOnly" data-k="sens">El hassasiyeti <b></b><input type="range" min="0.8" max="2" step="0.05"><i>Elin küçük hareketlerinin ekranda ne kadar büyüyeceği.</i></label>
-  <div class="row">
-    <button id="bShake" class="ghost">Ekran sarsıntısı açık</button>
-    <button id="bReset" class="ghost">Varsayılana dön</button>
-  </div>
-  <div class="row">
-    <button id="bCalib" class="ghost camOnly">El merkezini ayarla</button>
-    <button id="bHand" class="ghost">Eller: ikisi de</button>
-  </div>
-  <div class="row"><button id="bTut" class="ghost">Tanıtımı göster</button><button id="bFs" class="ghost">Tam ekran</button></div>
-  <div class="row"><button id="bDiag" class="ghost">Tanı raporunu kopyala</button></div>
-  <p id="perf" class="perf"></p>
-  </div>
-</section>
-
-<section id="shBook" class="sheet">
-  <header>Büyü Kitabı</header>
-  <p class="sub">Büyü Arenası</p>
-  <div class="gmRunes"><span><svg viewBox="0 0 24 24"><path d="M5 6l7 12 7-12" style="stroke:#ff4a5a"/></svg>Bağla</span><span><svg viewBox="0 0 24 24"><path d="M5 18l7-12 7 12" style="stroke:#ff9a2a"/></svg>Alev okları</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14L5 18h14" style="stroke:#7ad8ff"/></svg>Şimşek</span><span><svg viewBox="0 0 24 24"><path d="M4 12h16" style="stroke:#ffd54a"/></svg>Kesik</span><span><svg viewBox="0 0 24 24"><path d="M12 4v16" style="stroke:#7dffb0"/></svg>Işık sütunu</span><span><svg viewBox="0 0 24 24"><path d="M19 6H5l14 12H5" style="stroke:#c9b8ff"/></svg>Girdap</span></div>
-  <p class="goHint">İşaret parmağınla havaya bu işaretleri çiz, işaret uyunca büyü kendiliğinden olur. Olmazsa yavaşla ya da parmağını kapat. Mühürleri hızlı uçan parçacıklarınla kır. Mor kürelere ve boss atışlarına açık elinin kalkanını tut, dokunmatikte iki parmakla. Yumruğunu sıkıp açınca patlama olur, mana dolunca bu patlama süper güce dönüşür. Parlayan simgelere elini götürüp güçlendirme topla. Esc ile duraklat.</p>
-  <ul class="help">
-    <li><b>Açık el ✋</b><span>Büyü kalkanı: avucunun önünde hat süslü bir mühür açılır. Yıldız geçmeli bir gülün çevresinde hat havasında süs halkaları döner. Elini çevirince kalkan da döner, parmak uçlarından kıvılcım saçılır.</span></li>
-    <li><b>Fırlatma</b><span>Yumruğunu sık, kolunu savur ve elini açarak bırak. El önce kısa bir an geri çekilir, sonra ışıklı kuyruğu olan bir yıldız savurduğun yöne fırlar. Ne kadar hızlı savurursan o kadar güçlü gider; güçlü atış zırhı kırar ve iki üç mührü delip geçer. Çarptığı yerde patlar. Avucunu hızla ekrana itmek de en yakın mühre fırlatır. Oyunda atış, çizgisine en yakın mühre biraz kıvrılır.</span></li>
-    <li><b>Tam zamanında kalkan</b><span>Kalkanı atış gelmeden hemen önce açarsan kusursuz blok olur: atış ateş oku olarak en yakın mühre geri döner.</span></li>
-    <li><b>İki el açık</b><span>Büyü mandalası: ellerinin arasında hat süslü, yıldız geçmeli ve rumi desenli halkalar, ortada kalkan mührüyle belirir. Ellerini ayırınca büyür.</span></li>
-    <li><b>Yumruğu tut, sonra aç</b><span>Yumruk güç toplar, kıvılcımlar içine akar. Ne kadar uzun tutarsan açınca patlama o kadar büyük olur.</span></li>
-    <li><b>İşaret parmağı</b><span>Parçacıklar parmak ucunu takip eder. Havada daire çizersen bir geçit açılır, içinde başka bir gökyüzü görünür.</span></li>
-    <li><b>Havaya rün çiz</b><span>İşaret parmağınla (dokunmatikte tek parmakla) çiz. İşaret uyunca kendiliğinden algılanır, durman gerekmez. Algılanmazsa yavaşla ya da parmağını kapat. V: Bağ Halkaları, her şeyi dondurur. Ters V: Alev Okları. Z: Şimşek Zinciri. Hızlı yatay çizgi: Ateş Kesiği. Hızlı dikey çizgi: Işık Sütunu. Ters Z: Rüzgâr Girdabı, mühürleri içine çeker. Her büyünün kendi elementi var: buz, ateş, yıldırım, ışık ve rüzgâr. Çizerken işaret tanınmaya başlayınca soluk kesik bir kılavuz çizginin nasıl biteceğini gösterir. Çizimi silmek için elini aç, dokunmatikte ikinci parmağını koy, klavyede Delete'e bas. Oyunda üstünde işaret olan mühürler o işaret çizilince anında kırılır.</span></li>
-    <li><b>Parmakla hızlı savur</b><span>Oyunda ateş kırbacı: hızlı geçen parmak ucu mühürleri ve boss atışlarını keser.</span></li>
-    <li><b>İki parmak (işaret + orta)</b><span>Bıçak halkası: parmak uçlarının çevresinde dönen halka değdiği mühürleri keser, gelen atışları geri sektirir.</span></li>
-    <li><b>Üç parmak</b><span>Kanatlar: her kanat çırpışı bir rüzgâr dalgası yollar, yakındaki mühürleri geri iter ve atışları dağıtır.</span></li>
-    <li><b>Tamam işareti 👌</b><span>Bal peteği bariyer: değen mühürler buz tutar, duvara çarpan atışlar emilip manaya dönüşür.</span></li>
-    <li><b>Başparmak yukarı 👍</b><span>Yağmur: gökten kayan yıldızlar art arda mühürlerin üstüne düşer.</span></li>
-    <li><b>Başparmak + serçe 🤙</b><span>Fırtına: şimşekler mühürlere ve atışlara iner, girdap bütün mühürleri ekranın ortası çevresinde döndürür.</span></li>
-    <li><b>Rock işareti 🤘</b><span>Parçacıklar seçtiğin şekli elinin etrafında kurar. Şekil bir mıknatıstır: güçlendirmeleri kendine çeker, manayı yavaş yavaş doldurur, değdiği mühre zarar verir.</span></li>
-    <li><b>İki elle işaret</b><span>Işın: iki parmak ucunun arasındaki ışın, boyu boyunca değdiği her şeyi yakar.</span></li>
-    <li><b>İki el</b><span>Ellerin arasında bir çekim kuyusu açılır, mühürleri içine çeker; yumruklarını sıkarsan içindekileri ezer. Ellerini zıt yönde çevir: girdap döner. Ellerini hızla birleştir (alkış): patlama. İki el açıkken mandala içine giren atışları eritir.</span></li>
-    <li><b>Oyun</b><span>Menüdeki Oyun düğmesi Büyü Arenası'nı açar: Macera, Zamana karşı, Hayatta kal ve Rün Ustası modları var. Mühürleri parçacıklarla kır, altın mühür ekstra puan verir, zırhlı mühür patlamayla kırılır, bölünen mühür ikiye ayrılır. Mor kürelere ve boss atışlarına açık el kalkanı tut. Her 5 dalgada bir boss gelir. Mana dolunca yumruk açmak süper güç olur. Parlayan simgelere elini götürerek yavaşlatma, çift puan, can ve güç topla. Esc duraklatır.</span></li>
-    <li><b>Şekil karışımı</b><span>Şekil bölümünde karışımı açıp 6 şekle kadar seç: parçacıklar şekiller arasında paylaşılır. Dönüşüm açıkken seçtiğin şekiller birkaç saniyede bir birbirine dönüşür.</span></li>
-    <li><b>Kamerasız</b><span>Sürükle: akış. Basılı tut, sonra bırak: topla ve patlat. Çift dokun: yağmur. Hızla yukarı kaydır: fırlatma. İki parmak: büyüt ve döndür, oyunda kalkan. Üç parmak: fırtına.</span></li>
-    <li><b>Bilgisayarda klavye</b><span>1 kalkan, 2 yağmur, 3 fırlatma, 4 bariyer, 5 kanat, 6 fırtına, 7 topla, 8 mandala, 9 geçit, 0 oyun, Q V rünü, E ters V, X Z, H yatay, J dikey, U ters Z, Delete çizimi siler, Esc duraklat, boşluk patlama, oklar şekil değiştirir.</span></li>
-    <li><b>Ses</b><span>Elin dururken sessizdir. Elini salladıkça hava sesi, büyülerde ateş çıtırtısı ve yumuşak tınılar duyulur. Ortam müziğini Ayar bölümünden açabilirsin. Oyunda davullu oyun müziği çalar, Ayar'daki Oyun müziği ile kısabilir ya da kapatabilirsin. iPhone sessiz moddaysa ses duyulmaz.</span></li>
-  </ul>
-</section>
-
-<div id="gameStart" class="go gmWrap"><div class="goBox gm"><p class="goT">Büyü Arenası <small id="gmBadges"></small></p><div id="gmList" class="gmList"></div><div class="row"><button id="gmClose" class="ghost">Kapat</button></div></div></div>
-<div id="gameOver" class="go"><div class="goBox"><p class="goT" id="goT">Oyun bitti</p><b id="goScore">0</b><span id="goRank"></span><small id="goBest"></small><div id="goStats" class="goStats"></div><small id="goBadges" class="goBadges"></small><div class="row"><button id="goAgain" class="big">Tekrar oyna</button><button id="goModes" class="ghost">Mod seç</button></div><button id="goClose" class="ghost goX">Kapat</button></div></div>
-
-<div id="scrim" class="scrim"></div>
-<script type="module" src="app.js?v=30"></script>
+<noscript>Bu oyun JavaScript ister.</noscript>
+<script type="module" src="main.js?v=100"></script>
 </body>
 </html>

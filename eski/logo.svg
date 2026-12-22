@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="bg" cx=".62" cy=".42" r=".75"><stop offset="0" stop-color="#0d2a18"/><stop offset=".55" stop-color="#06120b"/><stop offset="1" stop-color="#020504"/></radialGradient>
+<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#5dff9a" stop-opacity=".55"/><stop offset=".4" stop-color="#1fd66a" stop-opacity=".18"/><stop offset="1" stop-color="#1fd66a" stop-opacity="0"/></radialGradient>
+<radialGradient id="orb"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#e6ffef"/><stop offset=".6" stop-color="#5dff9a"/><stop offset="1" stop-color="#14c45a" stop-opacity="0"/></radialGradient>
+<linearGradient id="beam" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e9fff1"/><stop offset=".35" stop-color="#6dffa6"/><stop offset="1" stop-color="#1fd66a" stop-opacity="0"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset=".55" stop-color="#2aff7a" stop-opacity="0"/><stop offset="1" stop-color="#7dffb0" stop-opacity=".9"/></linearGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<g fill="none" stroke="#2aff7a" stroke-opacity=".16" stroke-width="2">
+<circle cx="250" cy="270" r="196"/><circle cx="250" cy="270" r="176" stroke-dasharray="3 9"/>
+<path d="M250 74 L420 368 L80 368 Z" stroke-opacity=".08"/><path d="M250 466 L80 172 L420 172 Z" stroke-opacity=".08"/>
+</g>
+<circle cx="400" cy="192" r="170" fill="url(#halo)"/>
+<!-- the nur thrown up and away -->
+<path d="M396 196 L500 70 L512 86 Z" fill="url(#beam)" filter="url(#blur2)"/>
+<path d="M396 192 L452 36 L462 40 Z" fill="url(#beam)" opacity=".55" filter="url(#blur2)"/>
+<path d="M398 194 L512 150 L512 164 Z" fill="url(#beam)" opacity=".5" filter="url(#blur2)"/>
+<circle cx="398" cy="194" r="54" fill="url(#orb)" filter="url(#blur)"/>
+<circle cx="398" cy="194" r="22" fill="url(#orb)"/>
+<g fill="#b8ffd2"><circle cx="440" cy="150" r="3.2"/><circle cx="462" cy="128" r="2.2"/><circle cx="428" cy="122" r="2.6"/><circle cx="452" cy="178" r="2"/><circle cx="420" cy="232" r="2.4"/><circle cx="476" cy="142" r="1.6"/><circle cx="410" cy="160" r="1.8"/></g>
+<!-- the hooded man in a shadow cloak -->
+<path id="man" fill="#000" d="M170 96 C205 98 246 128 258 170 C264 190 262 208 254 222 C262 226 272 230 282 232 C314 222 344 206 366 194 L382 188 L392 196 L380 206 C360 222 338 246 314 262 C302 270 292 268 286 262 C296 320 318 380 352 438 L330 432 L312 454 L290 438 L266 460 L244 442 L220 466 L198 446 L170 470 L156 444 L120 458 L132 420 C108 380 104 320 122 268 C104 244 96 206 112 176 C124 150 138 118 170 96 Z"/>
+<path fill="none" stroke="url(#rim)" stroke-width="3.2" d="M170 96 C205 98 246 128 258 170 C264 190 262 208 254 222 C262 226 272 230 282 232 C314 222 344 206 366 194 L382 188 L392 196 L380 206 C360 222 338 246 314 262 C302 270 292 268 286 262 C296 320 318 380 352 438"/>
+<path fill="#071a0e" d="M204 140 C230 150 246 176 248 204 C242 216 230 220 218 214 C206 196 200 168 204 140 Z"/>
+<g fill="#7dffb0"><ellipse cx="228" cy="182" rx="4.2" ry="2.3"/><ellipse cx="240" cy="180" rx="3.4" ry="2"/></g>
+</svg>

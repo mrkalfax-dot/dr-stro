@@ -1,0 +1,263 @@
+// Bütün gölgelendiriciler. Benzetim de çizim de ekran kartında yapılır; işlemciye yalnızca 21 eklem kalır.
+const H = `#version 300 es
+precision highp float; precision highp int;
+`;
+const HAND = `
+uniform vec3 J[21]; uniform vec3 Q[21]; uniform vec3 uE, uEq; uniform float uS;
+const float R0[18]=float[18](.0150,.0115,.0100, .0098,.0085,.0076, .0100,.0088,.0078, .0096,.0083,.0074, .0088,.0074,.0066, .0,.0265,.0190);
+const float R1[18]=float[18](.0115,.0100,.0082, .0085,.0076,.0064, .0088,.0078,.0066, .0083,.0074,.0062, .0074,.0066,.0054, .0,.0400,.0160);
+vec3 jt(bool q,int i){ return q?Q[i]:J[i]; }
+// el yüzeyinde bir nokta: h.x parça, h.y boyuna, h.z çevresine
+vec3 handPt(bool q, vec4 h, out vec3 n){
+  int p=int(h.x+.5);
+  vec3 W=jt(q,0), K5=jt(q,5), K9=jt(q,9), K13=jt(q,13), K17=jt(q,17);
+  vec3 N=normalize(cross(K17-W,K5-W)+vec3(0,0,1e-5));
+  vec3 side=normalize(K17-K5);
+  if(p==15){
+    float u=h.y*1.16-.08, v=h.z, s=fract(h.w*7.77)<.5?-1.:1.;
+    float uu=clamp(u,0.,1.)*3.;
+    vec3 k=uu<1.?mix(K5,K9,uu):uu<2.?mix(K9,K13,uu-1.):mix(K13,K17,uu-2.);
+    k+=side*(u-clamp(u,0.,1.))*uS*.085;
+    vec3 w=W+side*(u-.5)*uS*.050;
+    vec3 a=mix(w,k,v);
+    float e=2.*h.y-1., th=sqrt(max(0.,1.-e*e*e*e))*mix(.0165,.0115,v)*uS;
+    th*=1.-.22*s*exp(-pow((h.y-.5)*3.,2.)-pow((v-.55)*3.,2.));
+    n=normalize(N*s*(1.-e*e*e*e+.05)+side*e*e*e*1.2);
+    return a+N*s*th;
+  }
+  vec3 A,B; bool tip=false;
+  if(p==16){A=W;B=q?uEq:uE;}
+  else if(p==17){A=mix(W,K5,.12);B=jt(q,1);}
+  else if(p<3){A=jt(q,1+p);B=jt(q,2+p);tip=p==2;}
+  else{int f=(p-3)/3,k=(p-3)-f*3,a=5+f*4+k;A=jt(q,a);B=jt(q,a+1);tip=k==2;}
+  vec3 d=B-A; float L=max(length(d),1e-4); d/=L;
+  float r0=R0[p]*uS, r1=R1[p]*uS, t=h.y;
+  if(tip) L+=r1*.9;
+  vec3 x=cross(d,N); float xl=length(x); x=xl>.05?x/xl:side; vec3 y=cross(x,d);
+  float r=mix(r0,r1,t), ax=0.;
+  if(p<15) r*=1.+.10*exp(-t*t*40.)+.06*exp(-(1.-t)*(1.-t)*40.)-.05*sin(t*3.14159);
+  if(tip&&t>.62){ float c=(t-.62)/.38; r*=sqrt(max(0.,1.-c*c)); ax=c; }
+  float an=h.z*6.2831853, ca=cos(an), sa=sin(an);
+  vec3 rad=x*ca+y*sa;
+  n=normalize(rad*(1.-ax*.75)+d*ax);
+  if(p==16) rad=x*ca+y*sa*.72;
+  return A+d*L*t+rad*r;
+}`;
+
+export const SIM = H + HAND + `
+in vec4 aP,aV,aN,aS,aH;
+out vec4 oP,oV,oN;
+uniform float uT,uDt,uForm,uHeat,uKick,uHold,uField,uTrailW,uFloor,uSpin,uSpeed,uTight,uCount,uWide;
+uniform vec3 uC,uCq,uAx,uTrail[32];
+vec3 flow(vec3 p,float t){return vec3(sin(p.y*1.9+t)+cos(p.z*2.3-t*.7),sin(p.z*2.1+t*1.1)+cos(p.x*1.7+t*.6),sin(p.x*2.2-t*.9)+cos(p.y*1.8+t*.8));}
+float hsh(float x){return fract(sin(x*91.17)*4371.3);}
+void main(){
+  vec3 p=aP.xyz, v=aV.xyz, n=aN.xyz; float heat=aP.w, lock=aV.w;
+  float role=aH.w>=2.?2.:aH.w>=1.?1.:0.;
+  vec4 h=vec4(aH.xyz,aS.w);
+  // yerdeki yığın: el yokken büyük bir tepe, el varken bileğin çevresinde alçak bir öbek
+  vec2 g=vec2(aS.x-.5,aS.y-.5);
+  vec3 G;
+  float order=0., w=0.;
+  if(role>1.5){
+    G=vec3(g.x*uWide*2.0, uFloor+.10*(aS.z-.5), aS.y*7.6-2.6);
+    float cl=sin(G.x*2.3+1.)*sin(G.z*1.9)+.6*sin(G.x*5.1-G.z*3.7); G.y+=max(cl,0.)*.10*aS.w;
+    float md=length((G.xz-vec2(uC.x,-.2))*vec2(.8,1.));
+    G.y+= .55*exp(-md*md*.9)*aS.z + .10*aS.w*aS.w;
+  }else{
+    float rr=sqrt(-2.*log(max(aS.x,1e-3)))*.62, an=aS.y*6.2832;
+    G=vec3(uC.x+rr*cos(an)*1.35, uFloor, rr*sin(an)*.9-.1);
+    G.y+= 1.25*exp(-rr*rr*.75)*pow(aS.z,.7);
+  }
+  vec3 T=G, Tp=G; vec3 tn=vec3(0,1,0);
+  vec3 ax=normalize(uAx), e1=normalize(cross(ax,vec3(.03,.1,1.))), e2=cross(ax,e1);
+  if(role<.5){
+    int part=int(aH.x+.5);
+    order = part==16? aH.y<0.?0.:(1.-aH.y)*.35 : part==15? .35+aH.z*.2 : part==17?.42 : part<3? .5+(float(part)+aH.y)*.08 : .55+(float((part-3)%3)+aH.y)*.13;
+    w=smoothstep(order,order+.12,uForm*1.12-aS.z*.06);
+    vec3 nn,nq; vec3 a=handPt(false,h,nn), b=handPt(true,h,nq);
+    // önkol tabana doğru çözülür
+    if(part==16){ float lo=smoothstep(.45,1.,aH.y); vec3 j=(aS.xyz-.5)*lo*vec3(.75,.25,.75); a+=j;b+=j; w*=1.-lo*step(.55,aS.w)*.0; }
+    if(uField>.001){
+      float st1=floor(aS.x*18.), fi=st1/18.*6.2832+uSpin*.06, th=fract(aS.y+uT*.09)*3.14159, R=(1.15+.75*hsh(st1+3.))*uS*.105+.10*pow(aS.z,4.), s=sin(th);
+      vec3 f=uC+R*s*s*(s*(cos(fi)*e1+sin(fi)*e2)+cos(th)*ax*1.25)+(aS.xyz-.5)*vec3(.0,.07,.07);
+      float m=uField*smoothstep(.0,.25,uField-aS.w*.55)*step(fract(aS.x*18.),.80);
+      a=mix(a,f,m); b=mix(b,f+uCq-uC,m);
+    }
+    T=mix(G,a,w); Tp=mix(G,b,w); tn=normalize(mix(vec3(0,1,0),nn,w));
+  }else if(role<1.5){
+    order=.62; w=smoothstep(order,1.,uForm);
+    float id=floor(aS.x*26.), r1=hsh(id+1.), r2=hsh(id+7.);
+    vec3 a; float tube=.012+.050*pow(aS.z,5.);
+    vec3 jit=(vec3(aS.z,aS.w,fract(aS.z*17.3))-.5)*2.*tube;
+    if(id<15.){
+      float rad=(.62+id*.098)*uTight*uS*.083, dir=1., ph=aS.y*6.2832+uSpin*(1.3-id*.045)*dir;
+      vec3 c=uC-ax*.12*uS*.08+e1*(id*.028)*uTight;
+      float tl=.34+.12*sin(id*.9);
+      vec3 u1=e1, u2=normalize(e2*cos(tl)+ax*sin(tl));
+      a=c+rad*(cos(ph)*u1+sin(ph)*u2)+jit;
+      a+=ax*.05*sin(ph*3.+id+uT);
+    }else{
+      float fi=(id-15.)/11.*6.2832+uSpin*.08, th=fract(aS.y+uSpin*.055)*3.14159, R=(1.45+.95*r2)*uTight*uS*.083*(1.+uField*.30), s=sin(th);
+      a=uC+R*s*s*(s*(cos(fi)*e1+sin(fi)*e2)+cos(th)*ax*1.15)+jit;
+    }
+    // işaret parmağının ardındaki akış
+    float ti=aS.y*30.; int i0=int(ti); vec3 tr=mix(uTrail[i0],uTrail[i0+1],fract(ti));
+    float sp=aS.x*6.2832+ti*.55-uT*5.; float sr=(.03+.012*ti)*(.35+aS.z);
+    tr+=vec3(cos(sp),sin(sp),sin(sp*1.3))*sr;
+    float tw=uTrailW*step(aS.w,.62);
+    a=mix(a,tr,tw);
+    T=mix(G,a,w); Tp=T-(uC-uCq)*w*(1.-tw);
+  }else{
+    float d=length(p-uC);
+    T+=vec3(0,.05*uHeat*abs(sin(uT*23.+aS.x*90.)),0);
+  }
+  vec3 to=T-p; float dist=length(to);
+  float K=role<.5?95.:role<1.5?46.:28., D=role<.5?15.:role<1.5?10.5:9.;
+  K*=uHold*mix(.55+.75*aS.w,1.,lock); D*=mix(.10,1.,uHold);
+  if(role<1.5) K*=mix(.32,1.,w);
+  vec3 acc=to*K-v*D;
+  float far=smoothstep(.25,1.6,dist)*uHold*(1.-lock);
+  acc+=flow(p*1.3+aS.xyz*.6,uT*1.4)*far*9.;
+  acc+=cross(normalize(to+1e-4),ax)*far*min(dist,2.)*16.*(role<1.5?1.:0.);
+  acc.y-=(1.-uHold)*2.4;
+  float ml=length(acc); if(ml>190.) acc*=190./ml;
+  // kopma: hızlı el hareketinde bazı parçalar geride kalıp kuyruk olur
+  float shed=smoothstep(2.6,8.,uSpeed)*step(aS.w,.42);
+  float lt=smoothstep(.30,.06,dist)*w*(1.-shed)*step(.9,uHold);
+  lock+=(lt-lock)*(1.-exp(-uDt*(lt>lock?9.:16.)));
+  if(uKick>0.){
+    vec3 dr=p-uC+(vec3(aS.z,aS.w,fract(aS.x*31.7))-.5)*.9; dr=normalize(dr+vec3(0,.12,.22));
+    float near=role<1.5?1.:exp(-length(p-uC)*.35);
+    v+=dr*(3.+20.*aS.x*aS.x+7.*fract(aS.y*13.))*uKick*near; lock=0.; if(role<1.5) heat=max(heat,uKick*(.35+.65*aS.w*aS.w));
+  }
+  v+=acc*uDt;
+  p+=v*uDt+(T-Tp)*lock;
+  if(p.y<uFloor-.02){p.y=uFloor-.02; v.y=abs(v.y)*.25; v.xz*=.8;}
+  float part16=aH.x>15.5&&aH.x<16.5?1.-smoothstep(.0,.8,aH.y):1.;
+  float crack=smoothstep(.30,1.05,.40+.26*(sin(aH.y*8.+aH.x*4.1+uT*1.3)+sin(aH.z*13.+aH.x*2.3-uT*.9)+.6*sin(aH.y*17.-aH.z*21.+aH.x))+uHeat*.30);
+  float ht=role<.5?uHeat*crack*w*(part16*.55+.45):role<1.5?uHeat*.10*step(.82,aS.w):uHeat*.5*step(.9,aS.w)*exp(-length(p.xz-vec2(uC.x,0.))*1.1);
+  heat+=(ht-heat)*(1.-exp(-uDt*(ht>heat?5.:1.5)));
+  n=normalize(mix(n,tn,1.-exp(-uDt*14.))+1e-5);
+  if(role>1.5) n=normalize(vec3(aS.x-.5,aS.w-.5,aS.z-.5)+1e-4);
+  oP=vec4(p,heat); oV=vec4(v,lock); oN=vec4(n,role);
+}`;
+export const NOP = H + `void main(){}`;
+
+const LIGHT = `
+uniform vec3 uCam,uGlow,uTint; uniform float uHeatG,uFocus,uFloor;
+vec3 env(vec3 d){
+  float up=d.y*.5+.5;
+  vec3 c=mix(vec3(.045,.045,.055),vec3(.36,.36,.42),up*up);
+  c+=vec3(1.5,1.48,1.55)*smoothstep(.55,.92,dot(d,normalize(vec3(-.55,.75,.45))));
+  c+=vec3(1.05,1.0,1.1)*smoothstep(.35,.95,dot(d,normalize(vec3(.25,.35,-1.))));
+  c+=vec3(.55,.55,.7)*smoothstep(.75,.97,dot(d,normalize(vec3(.95,.1,.3))));
+  return c*mix(vec3(1),vec3(1.15,.62,.42),uHeatG*.65);
+}
+vec3 ember(float h){ h=clamp(h,0.,1.25); return vec3(1.7,.13,.012)*h*h+vec3(2.3,.95,.16)*pow(max(h-.48,0.)*1.5,2.2); }
+float coc(float vz){ float d=vz-uFocus; return clamp(d<0.?(-d-.9)/uFocus*1.75:(d-1.6)/uFocus*.42,0.,1.); }
+`;
+export const SHARD_V = H + `
+in vec3 aM; in vec4 aP,aV,aN,aS;
+uniform mat4 uVP; uniform vec3 uCam,uFwd; uniform float uSize;
+out vec3 vW,vN; out vec4 vD; out float vZ;
+void main(){
+  vec3 p=aP.xyz, n=normalize(aN.xyz); float sp=length(aV.xyz), lock=aV.w;
+  vec3 r=normalize(aS.xyz-.5+1e-4), tg=normalize(cross(n,r)+1e-4);
+  float mv=smoothstep(.35,1.6,sp)*(1.-lock*.9);
+  vec3 f=normalize(mix(tg,aV.xyz/max(sp,1e-3),mv)+1e-4);
+  vec3 s=normalize(cross(f,mix(r,n,.35+.65*lock))+1e-4), u=cross(s,f);
+  float big=.65+.9*aS.w*aS.w; if(aN.w>1.5) big*=.72+2.3*pow(aS.z,9.);
+  vec3 q=aM*uSize*big*vec3(1.,.55,1.65+min(sp*.16,4.5)*(1.-lock));
+  vec3 w=p+s*q.x+u*q.y+f*q.z;
+  vW=w; vN=n; vD=vec4(aP.w,lock,aS.y,aN.w); vZ=dot(w-uCam,uFwd);
+  gl_Position=uVP*vec4(w,1.);
+}`;
+export const SHARD_F = H + LIGHT + `
+in vec3 vW,vN; in vec4 vD; in float vZ; out vec4 o;
+void main(){
+  vec3 V=normalize(uCam-vW), F=normalize(cross(dFdx(vW),dFdy(vW)));
+  if(dot(F,V)<0.)F=-F;
+  vec3 S=dot(vN,V)<-.2?-vN:vN;
+  vec3 N=normalize(mix(F,S,.62*vD.y));
+  float role=vD.w, t=vD.z;
+  vec3 base=role<.5?mix(vec3(.13,.125,.14),vec3(.34,.33,.36),step(.80,t)*.8+t*.25):role<1.5?mix(vec3(.42,.41,.46),vec3(.98),t):mix(vec3(.10,.098,.112),vec3(.66,.65,.70),smoothstep(.55,.98,t));
+  if(role>.5&&fract(t*37.)>.975) base=vec3(.62,.10,.13);
+  float fr=pow(1.-max(dot(N,V),0.),4.);
+  vec3 refl=env(reflect(-V,N));
+  float dif=max(dot(N,normalize(vec3(-.45,.8,.4))),0.)*.75+max(dot(N,normalize(vec3(.3,.3,-1.))),0.)*.9;
+  vec3 c=base*(refl*.85+dif*.8+.10)+refl*fr*.55;
+  float ao=mix(1.,.45+.55*smoothstep(-.6,.6,vN.y*.5+dot(vN,V)*.6),vD.y);
+  ao*=mix(.30,1.,smoothstep(uFloor-.05,uFloor+.8,vW.y));
+  c*=ao; c*=1.-.75*clamp(vD.x,0.,1.); c+=ember(vD.x*mix(1.,.80,step(.5,role)));
+  float fog=smoothstep(uFocus+.6,uFocus+7.,vZ); c=mix(c,uTint,fog*.8);
+  o=vec4(c,coc(vZ));
+}`;
+// iri parçalar: halkalar, küpler, çubuklar
+export const DEB_V = H + `
+in vec3 aM,aMn; in vec4 aI,aK;
+uniform mat4 uVP; uniform vec3 uCam,uFwd,uC; uniform float uT,uPush,uFloor,uForm,uWide,uSpin;
+out vec3 vW,vN,vB; out float vZ,vH;
+mat3 rot(vec3 a,float g){float c=cos(g),s=sin(g),o=1.-c;return mat3(o*a.x*a.x+c,o*a.x*a.y+a.z*s,o*a.x*a.z-a.y*s,o*a.x*a.y-a.z*s,o*a.y*a.y+c,o*a.y*a.z+a.x*s,o*a.x*a.z+a.y*s,o*a.y*a.z-a.x*s,o*a.z*a.z+c);}
+void main(){
+  bool gr=aK.w>.5; vec3 p; float an=uT*(.15+aI.w*.5)+aI.x*40.;
+  if(gr){ p=vec3((aI.x-.5)*uWide*2.3,uFloor+.03,aI.y*8.6-3.4); an=aI.x*40.; }
+  else{
+    float a=aI.x*6.2832+uSpin*(.05+.05*aI.w), r=uWide*(.34+.55*aI.y);
+    p=vec3(uC.x*.6+cos(a)*r, mix(uFloor+.05,uFloor+.8+aI.z*4.6,smoothstep(.1,1.,uForm)), sin(a)*r*.75);
+    p.y+=sin(uT*.6+aI.x*30.)*.12;
+  }
+  vec3 d=p-uC; float l=length(d); p+=d/max(l,.2)*uPush*(1.2+3.*aI.w)*(gr?.15:1.);
+  mat3 R=rot(normalize(vec3(aI.y-.5,aI.z-.5,aI.w-.5)+.01),an);
+  vec3 sc=aK.x*vec3(1.,aK.y,aK.z);
+  vec3 w=p+R*(aM*sc); vW=w; vN=R*normalize(aMn/max(sc,1e-3)); vZ=dot(w-uCam,uFwd);
+  float k=fract(aI.x*53.); vB=k<.13?vec3(.60,.09,.14):k<.45?vec3(.86,.85,.88):k<.7?vec3(.45,.44,.48):vec3(.07,.07,.08); vH=0.;
+  gl_Position=uVP*vec4(w,1.);
+}`;
+export const DEB_F = H + LIGHT + `
+in vec3 vW,vN,vB; in float vZ,vH; out vec4 o;
+void main(){
+  vec3 V=normalize(uCam-vW),N=normalize(vN); if(dot(N,V)<0.)N=-N;
+  float fr=pow(1.-max(dot(N,V),0.),4.); vec3 r=env(reflect(-V,N));
+  float d=max(dot(N,normalize(vec3(-.45,.8,.4))),0.)*.8+max(dot(N,normalize(vec3(.3,.3,-1.))),0.)*.5;
+  vec3 c=vB*(d+.22+r*.35)+r*(.10+fr*.6);
+  c=mix(c,uTint,smoothstep(uFocus+.6,uFocus+7.,vZ)*.8);
+  o=vec4(c,coc(vZ));
+}`;
+export const FS_V = H + `out vec2 u; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);u=p;gl_Position=vec4(p*2.-1.,.99999,1.);}`;
+export const BG_F = H + `
+in vec2 u; out vec4 o; uniform vec2 uGl; uniform float uAsp,uT,uHeatG,uFlash,uHor,uFormG;
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec4 h=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+1.,vec2(12.9,78.2))))*43758.5);
+ return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+void main(){
+  vec2 d=(u-uGl)*vec2(uAsp,1.); float r=length(d*vec2(1.,1.1));
+  float fog=n2(u*vec2(uAsp,1.)*2.3+vec2(uT*.03,-uT*.02))*.6+n2(u*vec2(uAsp,1.)*5.1-uT*.05)*.4;
+  vec3 dk=mix(vec3(.013,.013,.018),vec3(.030,.009,.007),uHeatG), md=mix(vec3(.088,.086,.108),vec3(.165,.040,.016),uHeatG), hi=mix(vec3(.50,.495,.565),vec3(.66,.215,.075),uHeatG);
+  float g=exp(-r*r*9.)*(.45+.55*uFormG), wd=exp(-r*r*2.6);
+  vec3 c=mix(dk,md,wd*(.72+.5*fog)); c=mix(c,hi,g*(.62+.25*fog));
+  float fl=smoothstep(uHor+.10,uHor-.12,u.y);
+  vec3 fc=mix(dk*.45,md*.50,exp(-d.x*d.x*4.)*smoothstep(-.05,uHor,u.y));
+  c=mix(c,fc,fl); c+=hi*uFlash*exp(-r*r*7.);
+  o=vec4(c,.0);
+}`;
+export const ARC_V = H + `in vec4 aA; uniform mat4 uVP; out float vK; out float vS; void main(){vK=aA.w;gl_Position=uVP*vec4(aA.xyz,1.);}`;
+export const ARC_F = H + `in float vK; out vec4 o; uniform vec3 uCol; void main(){float e=1.-abs(fract(vK)*2.-1.);float i=floor(vK)/16.;o=vec4(uCol*(pow(e,3.)*3.2+e*.35)*i,0.);}`;
+export const DOWN_F = H + `in vec2 u; out vec4 o; uniform sampler2D a; uniform vec2 px; void main(){vec4 s=texture(a,u+px*vec2(-.5,-.5))+texture(a,u+px*vec2(.5,-.5))+texture(a,u+px*vec2(-.5,.5))+texture(a,u+px*vec2(.5,.5));o=vec4(min(s.rgb*.25,vec3(8.)),s.a*.25);}`;
+export const DOF_F = H + `in vec2 u; out vec4 o; uniform sampler2D a; uniform vec2 px; uniform float uR;
+void main(){vec4 c=texture(a,u);vec3 s=c.rgb;float w=1.,cc=c.a;
+ for(int i=1;i<20;i++){float r=sqrt(float(i)/19.),t=float(i)*2.39996;vec4 q=texture(a,u+vec2(cos(t),sin(t))*r*uR*px);
+  float k=smoothstep(r-.25,r+.05,q.a*1.05)*(1.+dot(q.rgb,vec3(.5)));s+=q.rgb*k;w+=k;cc+=q.a*k;}
+ o=vec4(s/w,cc/w);}`;
+export const BRIGHT_F = H + `in vec2 u; out vec4 o; uniform sampler2D a; void main(){vec3 c=texture(a,u).rgb;float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(1.0,2.2,l),1.);}`;
+export const BLUR_F = H + `in vec2 u; out vec4 o; uniform sampler2D a; uniform vec2 d; void main(){vec4 c=texture(a,u)*.227;c+=(texture(a,u+d*1.385)+texture(a,u-d*1.385))*.316;c+=(texture(a,u+d*3.231)+texture(a,u-d*3.231))*.0703;o=c;}`;
+export const OUT_F = H + `in vec2 u; out vec4 o; uniform sampler2D a,b,c1,c2; uniform float uT,uAsp,uAb; uniform vec2 uGl;
+vec3 tm(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){
+ vec2 q=(u-.5)*uAb; vec4 s=texture(a,u); if(uAb>0.0005){s.r=texture(a,u+q).r;s.b=texture(a,u-q).b;}
+ vec2 h=.75/vec2(textureSize(b,0)); vec4 d=.25*(texture(b,u+h)+texture(b,u-h)+texture(b,u+vec2(h.x,-h.y))+texture(b,u-vec2(h.x,-h.y))); float k=smoothstep(.06,.30,max(s.a,d.a));
+ vec3 c=mix(s.rgb,d.rgb,k); c+=texture(c1,u).rgb*.55+texture(c2,u).rgb*.75;
+ vec2 v=(u-.5)*vec2(min(uAsp,1.4),1.); c*=1.-smoothstep(.28,1.05,length(v))*.72;
+ c=pow(tm(c*.95),vec3(1./2.2));
+ c+=(fract(sin(dot(u*vec2(913.,717.)+fract(uT),vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
+ o=vec4(c,1.);}`;

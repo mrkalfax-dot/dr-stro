@@ -1,0 +1,67 @@
+// El: kameradan okuma, yumuşatma, jest tanıma ve kamerasız kip için hazır pozlar.
+const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+class Euro { constructor(c, b) { this.c = c; this.b = b; this.x = null; this.d = 0; }
+  f(v, dt) { if (this.x === null) { this.x = v; return v; } const al = c => 1 / (1 + 1 / (6.2832 * c * dt)); const dv = (v - this.x) / dt; this.d += al(1.2) * (dv - this.d); this.x += al(this.c + this.b * Math.abs(this.d)) * (v - this.x); return this.x; } reset() { this.x = null; this.d = 0; } }
+
+// ---- hazır pozlar (metre; y yukarı, z izleyene doğru)
+const MCP = [[-.026, .090, .002], [-.004, .095, .004], [.017, .089, .002], [.036, .077, -.003]], FL = [[.044, .026, .022], [.049, .030, .023], [.045, .028, .023], [.035, .021, .020]], SP = [-.13, -.02, .10, .22];
+const TH0 = [[-.024, .020, .010], [-.048, .046, .016], [-.066, .070, .018], [-.080, .094, .016]], TH1 = [[-.022, .022, .014], [-.036, .050, .032], [-.020, .068, .046], [.004, .072, .050]];
+export const POSE = { open: [0, .06, .05, .06, .08], fist: [1, 1, 1, 1, 1], point: [.9, .03, 1, 1, 1], two: [.95, .03, .03, 1, 1], horns: [.9, .03, 1, 1, .04] };
+export function buildPose(c, o = []) {
+  const J = [[0, 0, 0]]; for (let i = 0; i < 4; i++) J.push(TH0[i].map((v, k) => v + (TH1[i][k] - v) * c[0]));
+  for (let f = 0; f < 4; f++) { let p = MCP[f].slice(), a = -.06; J.push(p); const s = SP[f] * (1 - c[f + 1] * .8) * (c[1] < .3 && c[2] < .3 && c[3] > .5 ? 1.7 : 1), B = [1.45, 1.75, 1.0];
+    for (let k = 0; k < 3; k++) { a += c[f + 1] * B[k] + .05; const L = FL[f][k]; p = [p[0] + Math.sin(s) * Math.cos(a) * L, p[1] + Math.cos(s) * Math.cos(a) * L, p[2] + Math.sin(a) * L]; J.push(p); } }
+  return J;
+}
+// ---- jest: boğum açılarından, elin yönünden bağımsız
+export function classify(w) {
+  const bend = (a, b, c) => { const u = [0, 1, 2].map(k => w[b][k] - w[a][k]), v = [0, 1, 2].map(k => w[c][k] - w[b][k]); return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) + 1e-9); };
+  const e = [5, 9, 13, 17].map(m => bend(m, m + 1, m + 3) > .55 && len(w[m + 3], w[0]) > len(w[m + 1], w[0]) * 1.04);
+  const n = e.filter(Boolean).length;
+  if (n === 0) return 'fist'; if (n >= 3) return 'open'; if (e[0] && e[3]) return 'horns'; if (e[0] && e[1]) return 'two'; if (e[0]) return 'point'; return n === 1 ? 'fist' : 'open';
+}
+
+export function createTracker(video, on) {
+  const T = { state: 'yok', reads: 0, found: 0, rate: 0, ms: 0, mode: '-', err: '', last: 0, prog: 0 };
+  let w = null, busy = false, id = 0, sent = 0, ready = false, running = false, lastVT = -1, main = null, tm = 0;
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { alpha: false });
+  const base = new URL('./', location.href).href;
+  const res = d => { busy = false; const now = performance.now(); T.reads++; T.ms += ((d.ms || 0) - T.ms) * .15; if (T.last) T.rate += (1000 / Math.max(1, now - T.last) - T.rate) * .12; T.last = now; if (d.err) T.err = d.err;
+    if (d.lm) T.found++; if (running) on(d, now); };
+  function boot() {
+    if (w || main) return; T.state = 'yükleniyor';
+    try {
+      w = new Worker('hand-worker.js?v=100'); T.mode = 'ayrı';
+      w.onmessage = e => { const d = e.data; if (d.type === 'ready') { ready = true; T.state = 'hazır'; on(null); } else if (d.type === 'fail') { T.err = d.err; fallback(); } else res(d); };
+      w.onerror = e => { T.err = e.message || 'işçi açılamadı'; fallback(); };
+      w.postMessage({ type: 'init', base });
+    } catch (e) { T.err = String(e); fallback(); }
+  }
+  // ayrı iş parçacığı açılamazsa aynı model oyunun içinde çalışır
+  function fallback() {
+    if (main) return; try { w && w.terminate(); } catch (e) {} w = null; busy = false; ready = false; T.mode = 'oyun içi'; main = 'yükleniyor';
+    window.exports = {}; const s = document.createElement('script'); s.src = 'mp/vision_bundle.js';
+    s.onerror = () => { T.state = 'hata'; on(null); };
+    s.onload = async () => { try { const V = window.exports; main = await V.HandLandmarker.createFromOptions({ wasmLoaderPath: base + 'mp/vision_wasm_internal.js', wasmBinaryPath: base + 'mp/vision_wasm_internal.wasm' }, { baseOptions: { modelAssetPath: base + 'mp/hand_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .4, minHandPresenceConfidence: .4, minTrackingConfidence: .4 }); ready = true; T.state = 'hazır'; on(null); } catch (e) { T.err = String(e && e.message || e); T.state = 'hata'; on(null); } };
+    document.head.appendChild(s);
+  }
+  async function pump() {
+    if (!running) return; const now = performance.now();
+    if (busy && now - sent > 4000) { busy = false; T.err = 'okuma yanıtsız'; }
+    if (!ready || busy || video.readyState < 2 || !video.videoWidth || document.hidden) return;
+    if (video.currentTime === lastVT) return; lastVT = video.currentTime;
+    const k = 384 / Math.max(video.videoWidth, video.videoHeight), W = Math.round(video.videoWidth * k), H = Math.round(video.videoHeight * k);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    cx.drawImage(video, 0, 0, W, H); busy = true; sent = now;
+    try {
+      if (w) { const b = await createImageBitmap(cv); w.postMessage({ type: 'frame', image: b, ts: now, id: ++id }, [b]); }
+      else { const t0 = performance.now(), r = main.detectForVideo(cv, now); res({ ms: performance.now() - t0, lm: r.landmarks[0] || null, wl: r.worldLandmarks[0] || null }); }
+    } catch (e) { busy = false; T.err = String(e && e.message || e); }
+  }
+  T.boot = boot; T.aspect = () => (cv.width || 4) / (cv.height || 3); T.isReady = () => ready;
+  // yeni kare gelir gelmez okunur; tarayıcı bildirmiyorsa sık aralıkla bakılır
+  T.start = () => { boot(); if (running) return; running = true; lastVT = -1; tm = setInterval(pump, 8); };
+  T.stop = () => { running = false; clearInterval(tm); busy = false; };
+  return T;
+}
+export { Euro, len };
