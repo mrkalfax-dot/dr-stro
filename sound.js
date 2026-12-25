@@ -25,16 +25,18 @@ export function createSound() {
     nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 3.2, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); let l = 0; for (let i = 0; i < q.length; i++) { const t = i / q.length; l += ((Math.random() * 2 - 1) - l) * (.5 - .42 * t); q[i] = l * Math.pow(1 - t, 2.6); } }
     const cv = c.createConvolver(); cv.buffer = ir; wet = c.createGain(); wet.gain.value = .55; wet.connect(cv); cv.connect(out);
-    rum = noise(true); rumF = c.createBiquadFilter(); rumF.type = 'lowpass'; rumF.frequency.value = 60; rumF.Q.value = 3; rumG = c.createGain(); rumG.gain.value = 0; rum.connect(rumF); rumF.connect(rumG); rumG.connect(out); rum.start();
+    rum = noise(true); rumF = c.createBiquadFilter(); rumF.type = 'lowpass'; rumF.frequency.value = 60; rumF.Q.value = 3; rumG = c.createGain(); rumG.gain.value = 0; rum.connect(rumF); rumF.connect(rumG); rum.start();
     // uğultu: telefon hoparlörü 150 Hz altını çalamaz, o yüzden gövdesi üst seslerle kuruluyor
     humF = c.createBiquadFilter(); humF.type = 'lowpass'; humF.Q.value = 1.1; humF.frequency.value = 200; humG = c.createGain(); humG.gain.value = 0; const tr = c.createGain(); tr.gain.value = .8; const lf = c.createOscillator(); lf.frequency.value = 7; lfoG = c.createGain(); lfoG.gain.value = .15; lf.connect(lfoG); lfoG.connect(tr.gain); lf.start();
-    hum = [1, 1.007, 1.5, 2.01].map((m, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 73.4 * m; g.gain.value = [.5, .5, .35, .3][i]; o.connect(g); g.connect(humF); o.start(); return [o, m]; }); humF.connect(tr); tr.connect(humG); humG.connect(out); humG.connect(wet);
+    hum = [1, 1.007, 1.5, 2.01].map((m, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 73.4 * m; g.gain.value = [.5, .5, .35, .3][i]; o.connect(g); g.connect(humF); o.start(); return [o, m]; }); humF.connect(tr); tr.connect(humG);
     // şekillerin sesleri: sessizce hazır bekler, yalnız güçleri değişir
     voices = {}; for (const k in V) { const v = V[k], G = c.createGain(), f = c.createBiquadFilter(), b = c.createGain(), l = c.createOscillator(), lg = c.createGain(); G.gain.value = 0; f.type = 'lowpass'; f.frequency.value = v.lp; f.Q.value = .4; b.gain.value = .82; l.frequency.value = v.br; lg.gain.value = .18; l.connect(lg); lg.connect(b.gain); l.start();
       for (const [hz, a] of v.n) { const o = c.createOscillator(), g = c.createGain(); o.type = v.w; o.frequency.value = hz; g.gain.value = a; o.connect(g); g.connect(f); o.start(); }
       if (v.air) { const n = noise(true), nf = c.createBiquadFilter(), ng = c.createGain(), nl = c.createGain(); nf.type = 'bandpass'; nf.Q.value = .9; nf.frequency.value = v.air[0]; nl.gain.value = v.air[0] * .3; l.connect(nl); nl.connect(nf.frequency); ng.gain.value = v.air[1]; n.connect(nf); nf.connect(ng); ng.connect(f); n.start(); }
-      f.connect(b); b.connect(G); G.connect(out); G.connect(wet); voices[k] = { G, v, x: 0, last: -1, at: 0, i: 0 }; }
+      f.connect(b); b.connect(G); voices[k] = { G, v, x: 0, last: 0, at: 0, i: 0, on: false, off: 0 }; }
   }
+  // duyulmayan ses hatta bağlı durmaz: tarayıcı onu hiç hesaplamaz, telefon boşuna ısınmaz
+  const plug = (o, on, ...g) => { if (o.on === on) return; o.on = on; for (const x of g) if (on) { x.connect(out); if (x !== rumG) x.connect(wet); } else x.disconnect(); }, fst = { on: false, off: 0 };
   // yumuşak çan: şekillerin seyrek notaları
   function chime(f, a, d, t) { const o = c.createOscillator(), o2 = c.createOscillator(), g = env(a, .03, d, t), g2 = c.createGain(); o.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = .12; o.connect(g); o2.connect(g2); g2.connect(g); g.connect(wet); g.connect(out); o.start(t); o2.start(t); o.stop(t + d + .2); o2.stop(t + d + .2); }
   function noise(loop) { const s = c.createBufferSource(); s.buffer = nb; s.loop = !!loop; return s; }
@@ -46,15 +48,16 @@ export function createSound() {
     for (const x of [o, o2, l, n]) { x.start(t); x.stop(t + dur + 2); }
   }
   // ses kesikken (arama, kilit ekranı) sesler birikip sonra hep birden çalmasın
-  let tst = false; const ok = () => c && (tst || c.state === 'running');
+  let tst = false, offT = 0; const ok = () => c && (tst || c.state === 'running');
   return {
-    start() { if (c) { c.resume(); return; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} const A = window.AudioContext || window.webkitAudioContext; if (!A) return; build(new A()); c.resume(); nextN = c.currentTime + 2; },
-    test(x) { tst = true; build(x); }, wake() { if (c && c.state !== 'running') c.resume(); }, get state() { return c ? c.state : 'yok'; }, get on() { return on; },
-    toggle() { on = !on; if (c) out.gain.setTargetAtTime(on ? .8 : 0, c.currentTime, .08); return on; },
-    suspend(h) { if (c) h ? c.suspend() : c.resume(); },
+    start() { if (c) { if (on) c.resume(); return; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} const A = window.AudioContext || window.webkitAudioContext; if (!A) return; build(new A()); if (on) c.resume(); nextN = c.currentTime + 2; },
+    test(x, still) { tst = true; build(x); if (still) nextN = 1e9; }, wake() { if (c && on && c.state !== 'running') c.resume(); }, get state() { return c ? c.state : 'yok'; }, get on() { return on; },
+    toggle() { on = !on; if (c) { if (on) c.resume(); out.gain.setTargetAtTime(on ? .8 : 0, c.currentTime, .08); clearTimeout(offT); if (!on) offT = setTimeout(() => { if (!on) c.suspend(); }, 700); } return on; },
+    suspend(h) { if (c) h || !on ? c.suspend() : c.resume(); },
     tick(heat, mix = {}) { if (!ok()) return; const t = c.currentTime;
-      if (tickN++ % 3 === 0) { rumG.gain.setTargetAtTime(heat * heat * .50, t, .08); rumF.frequency.setTargetAtTime(55 + heat * 150, t, .1); humG.gain.setTargetAtTime(Math.pow(heat, 1.25) * .20, t, .06); humF.frequency.setTargetAtTime(220 + heat * heat * 900, t, .08); lfoG.gain.setTargetAtTime(.06 + heat * .12, t, .1); for (const [o, m] of hum) o.frequency.setTargetAtTime(73.4 * m * (1 + heat), t, .06); }
-      for (const k in voices) { const s = voices[k], x = Math.max(0, Math.min(1, mix[k] || 0)) * (1 - heat * .8); s.x = x; if (Math.abs(x - s.last) > .015 || (x === 0 && s.last !== 0)) { s.G.gain.setTargetAtTime(x * x * s.v.g, t, x > s.last ? .35 : .25); s.last = x; }
+      if (heat > .004) { fst.off = t + 1.5; plug(fst, true, rumG, humG); } else if (fst.on && t > fst.off) plug(fst, false, rumG, humG);
+      if (tickN++ % 3 === 0 && fst.on) { rumG.gain.setTargetAtTime(heat * heat * .50, t, .08); rumF.frequency.setTargetAtTime(55 + heat * 150, t, .1); humG.gain.setTargetAtTime(Math.pow(heat, 1.25) * .20, t, .06); humF.frequency.setTargetAtTime(220 + heat * heat * 900, t, .08); lfoG.gain.setTargetAtTime(.06 + heat * .12, t, .1); for (const [o, m] of hum) o.frequency.setTargetAtTime(73.4 * m * (1 + heat), t, .06); }
+      for (const k in voices) { const s = voices[k], x = Math.max(0, Math.min(1, mix[k] || 0)) * (1 - heat * .8); s.x = x; if (x > .004) { s.off = t + 2.5; plug(s, true, s.G); } else if (s.on && t > s.off) plug(s, false, s.G); if (Math.abs(x - s.last) > .015 || (x === 0 && s.last !== 0)) { s.G.gain.setTargetAtTime(x * x * s.v.g, t, x > s.last ? .35 : .25); s.last = x; }
         const ev = s.v.ev; if (ev) { if (x < .6) s.at = Math.max(s.at, t + .35); else if (t > s.at) { const N = ev[0]; chime(N[ev[4] ? s.i++ % N.length : Math.random() * N.length | 0], ev[2] * (.75 + Math.random() * .25), ev[3], t + .02); s.at = t + ev[1] * (ev[4] ? 1 : .7 + Math.random() * .8); } } }
       if (t > nextN) { idx = Math.max(0, Math.min(11, idx + [-2, -1, -1, 1, 1, 2, 3, -3][Math.random() * 8 | 0])); const d = 2.4 + Math.random() * 2; ney(146.83 * 2 ** (HIC[idx] / 12), .042, d, t + .02); if (nn++ % 4 === 0) { ney(73.4, .06, 8, t); ney(110, .035, 8, t); } nextN = t + d + 1.6 + Math.random() * 3; } },
     boom(k = 1) { if (!ok()) return; const t = c.currentTime + .005; humG.gain.cancelScheduledValues(t); humG.gain.setTargetAtTime(0, t, .012);

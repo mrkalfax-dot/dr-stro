@@ -1,6 +1,6 @@
 // TAARRUZ: ilk açılıştan sonra çevrimdışı da çalışır, eski sürümün artıklarını siler.
 // El modeli ve kütüphanesi büyük olduğu için bir kez iner; oyunun kendi dosyaları her açılışta ağdan taze gelir.
-const V = 'taarruz-r110', BIG = 'taarruz-mp-1';
+const V = 'taarruz-r111', BIG = 'taarruz-mp-1';
 const SHELL = ['./', './index.html', './style.css', './main.js', './engine.js', './shaders.js', './hand.js', './sound.js', './hand-worker.js', './ui.js', './yazi/kufam-latin-500-normal.woff2', './yazi/kufam-latin-600-normal.woff2', './yazi/kufam-latin-ext-500-normal.woff2', './yazi/kufam-latin-ext-600-normal.woff2', './icon-180.png', './icon-192.png', './manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== BIG).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

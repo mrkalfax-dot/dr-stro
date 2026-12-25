@@ -258,6 +258,7 @@ void main(){
   if(dot(pnn,pnn)>.1) tn=normalize(mix(tn,pnn,uBall));
   n=normalize(mix(n,tn,1.-exp(-uDt*14.))+1e-5);
   if(role>1.5) n=normalize(vec3(aS.x-.5,aS.w-.5,aS.z-.5)+1e-4);
+  if(!(dot(p,p)<1e6)||!(dot(v,v)<1e8)){ p=vec3((aS.x-.5)*6.,uFloor+.1,(aS.y-.5)*4.); v=vec3(0.); heat=0.; }
   oP=vec4(p,heat); oV=vec4(v,lock); oN=vec4(n,role);
 }`;
 export const NOP = H + `void main(){}`;

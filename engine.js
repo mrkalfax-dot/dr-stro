@@ -101,10 +101,12 @@ export function createEngine(canvas, opt) {
     cam.p = [ex, ey, ez]; cam.f = [fx, fy, fz];
   }
   function project(x, y, z) { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5 + .5]; }
-  function resize() {
-    cssW = Math.max(1, innerWidth); cssH = Math.max(1, innerHeight); W = Math.max(2, Math.round(cssW * scale)); HT = Math.max(2, Math.round(cssH * scale)); canvas.width = W; canvas.height = HT;
+  function resize(soft) {
+    // boyut değişmediyse hiçbir şey yeniden kurulmaz; çok büyük ekranlarda çizim 4,2 milyon noktayla sınırlıdır
+    const cw = Math.max(1, innerWidth), ch = Math.max(1, innerHeight), sc = Math.min(scale, Math.sqrt(4.2e6 / (cw * ch))), nw = Math.max(2, Math.round(cw * sc)), nh = Math.max(2, Math.round(ch * sc)); if (soft && cw === cssW && ch === cssH && nw === W && nh === HT) return false;
+    cssW = cw; cssH = ch; W = nw; HT = nh; canvas.width = W; canvas.height = HT;
     const a = cssW / cssH, need = Math.max(a < 1 ? 7.0 : 5.6, 3.7 / Math.max(a, .2) * .95);
-    cam.viewH = Math.min(need, 9); cam.viewW = cam.viewH * a; cam.dist = cam.viewH / 2 / Math.tan(FOV / 2); cam.floor = -cam.viewH * (a < 1 ? .33 : .37); targets();
+    cam.viewH = Math.min(need, 9); cam.viewW = cam.viewH * a; cam.dist = cam.viewH / 2 / Math.tan(FOV / 2); cam.floor = -cam.viewH * (a < 1 ? .33 : .37); targets(); return true;
   }
   const f3 = (l, v) => l && gl.uniform3f(l, v[0], v[1], v[2]), f1 = (l, v) => l && gl.uniform1f(l, v);
   const EJ = new Float32Array(126);

@@ -21,6 +21,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #intro button{pointer-events:auto}
 h1{font-size:min(16.6vw,96px);line-height:1;font-weight:600;letter-spacing:.015em;margin-left:-.05em;text-shadow:0 2px 26px rgba(13,12,18,.45)}
 h1{pointer-events:auto;align-self:flex-start;-webkit-touch-callout:none}.play h1{pointer-events:none}
+#go[hidden]{display:none!important}
 #go{display:flex;flex-direction:column;align-items:flex-start}
 #go p{font-size:19px;line-height:1.35;max-width:17em;margin-bottom:18px;text-shadow:var(--gol);text-wrap:balance}
 #goCam{width:100%}
