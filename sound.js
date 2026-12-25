@@ -79,7 +79,7 @@ export function createSound() {
       const o = c.createOscillator(), g = env(.95 * k, .010, 1.3, t); o.frequency.setValueAtTime(96, t); o.frequency.exponentialRampToValueAtTime(34, t + .45); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.5);
       // gövde ve ardından açılan nefes: yalnız filtrelenmiş rüzgâr, kayan nota yok
       const lp = (f, f2, a, at, d, r) => { const n = noise(), q = c.createBiquadFilter(), h = env(a * k, at, d, t); q.type = 'lowpass'; q.Q.value = .3; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(f2, t + at + d * .8); n.connect(q); q.connect(h); h.connect(out); if (r) h.connect(wet); n.start(t, r ? .4 : 0); n.stop(t + at + d + .1); };
-      lp(900, 130, 1.9, .008, .9, 0); lp(1500, 160, .30, .06, 2.4, 1);
+      lp(900, 130, 1.9, .008, .9, 0); air(520, 210, 2.2 * k, .010, 1.0, t); lp(1500, 160, .30, .06, 2.4, 1);
       // toz dağılırken alttan gelen yumuşak, sıcak bir akor
       for (const [f, a] of [[146.8, .050], [220, .038], [293.7, .024], [440, .008]]) part(f, a * k, 1.1, 3.2, t + .35); },
     // el tam alev aldı: artık açınca patlar
