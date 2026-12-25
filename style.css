@@ -61,4 +61,4 @@ small{font-size:14px;color:var(--gumus);text-shadow:var(--gol)}
 }
 @media(max-height:480px){h1{font-size:min(12vw,20vh)}#intro{padding-top:14px}#go p{margin-bottom:8px}#mid{bottom:calc(var(--b) + 84px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(prefers-contrast:more){#gs canvas{opacity:1}:root{--gumus:#f4f2f7}}
+@media(prefers-contrast:more){#gs canvas{opacity:.6}#gs .on canvas{opacity:1;transform:scale(1.22)}:root{--gumus:#f4f2f7}}

@@ -36,10 +36,25 @@ function hand(x, P, ox, oy, sc, mir, rx, ry, rz, ink, gap, nails) {
   if (nails) { x.globalCompositeOperation = 'destination-out'; x.lineWidth = w * .40; for (const j of [4, 8, 12, 16, 20]) { const a = Q[j], b = Q[j - 1]; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(lerp(a[0], b[0], .22), lerp(a[1], b[1], .22)); x.stroke(); } x.globalCompositeOperation = 'source-over'; }
   return Q;
 }
+// avuç yukarı: önden çizilince düz açık el gibi göründüğü için yandan çizilir, üstünde halkalı gezegen durur
+function palmUp(x, W, H, g, t, ink) {
+  const s = Math.min(W, H) / 100, X = v => W / 2 + (v - 50) * s, Y = v => H / 2 + (v - 50) * s, gap = Math.max(1.5, s * 1.4); x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = ink;
+  const cut = f => { x.globalCompositeOperation = 'destination-out'; f(gap * 2); x.globalCompositeOperation = 'source-over'; f(0); };
+  const line = (w, ...p) => cut(e => { x.lineWidth = w * s + e; x.beginPath(); x.moveTo(X(p[0]), Y(p[1])); x.bezierCurveTo(X(p[2]), Y(p[3]), X(p[4]), Y(p[5]), X(p[6]), Y(p[7])); x.stroke(); });
+  line(8, 56, 77, 68, 78, 82, 74, 90, 62); // arkadaki parmaklar
+  line(9, 52, 80, 66, 83, 79, 79, 86, 68);
+  cut(e => { x.lineWidth = 9 * s + e; x.beginPath(); x.moveTo(X(5), Y(80)); x.bezierCurveTo(X(22), Y(78), X(30), Y(74), X(41), Y(76)); x.bezierCurveTo(X(50), Y(77), X(56), Y(79), X(60), Y(82)); x.bezierCurveTo(X(50), Y(92), X(34), Y(91), X(5), Y(90)); x.closePath(); x.fill(); x.stroke(); });
+  line(9, 32, 78, 36, 70, 40, 65, 47, 61); // başparmak
+  const r = (6 + 10 * g) * s, cx = X(62), cy = Y(48 - 16 * g) + (t === null ? 0 : Math.sin(t * 2.2) * s), rot = -.32, ring = (a, b) => { x.beginPath(); x.ellipse(cx, cy, r * 1.85, r * .52, rot, a, b); x.stroke(); };
+  x.globalAlpha = Math.min(1, .25 + g); x.lineWidth = Math.max(1.5, r * .20); ring(Math.PI, Math.PI * 2);
+  cut(e => { x.beginPath(); x.arc(cx, cy, r + e / 2, 0, 7); x.fill(); });
+  x.globalCompositeOperation = 'destination-out'; x.lineWidth = r * .20 + gap * 2; ring(.12, Math.PI - .12); x.globalCompositeOperation = 'source-over'; x.lineWidth = Math.max(1.5, r * .20); ring(0, Math.PI); x.globalAlpha = 1;
+}
 // k: şekil, t: saniye (null ise duran çizim)
 export function drawHand(c, k, t, ink = '#f2f0f4') {
   const x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
   const cyc = t === null ? .6 : (t % 3) / 3, g = t === null ? 1 : ease(clamp((cyc - .08) / .2)) * (1 - ease(clamp((cyc - .86) / .14)));
+  if (k === 'ball') { palmUp(x, W, H, g, t, ink); return; }
   const to = POSE[k === 'rings' ? 'duo' : k], from = k === 'open' || k === 'duo' || k === 'rings' ? to : k === 'thumb' ? POSE.fist : POSE.open;
   let q = k === 'fist' && t !== null ? ease(clamp((cyc - .05) / .22)) * (1 - ease(clamp((cyc - .66) / .06))) : g; const p = to.map((v, i) => lerp(from[i], v, k === 'fist' && t === null ? 1 : q)), P = buildPose(p), gap = Math.max(1.5, H * .014);
   let sc = H * 4.1, ox = W / 2, oy = H * .52;
@@ -47,5 +62,5 @@ export function drawHand(c, k, t, ink = '#f2f0f4') {
   if (k === 'point' && t !== null) { ox += Math.cos(t * 2.4) * W * .08; oy += Math.sin(t * 2.4) * H * .06; }
   if (k === 'open' && t !== null) ox += Math.sin(t * 2.1) * W * .03;
   const m = k === 'ice' ? (t === null ? -1 : Math.cos(Math.PI * g)) : 1;
-  hand(x, P, ox, oy - (k === 'ball' ? H * .06 * g : 0), sc, Math.abs(m) < .12 ? .12 * Math.sign(m || 1) : m, k === 'ball' ? -1.12 * g : 0, k === 'pinch' ? .3 : .12, k === 'thumb' ? -.85 * g : 0, ink, gap, k === 'ice' && m < 0);
+  hand(x, P, ox, oy, sc, Math.abs(m) < .12 ? .12 * Math.sign(m || 1) : m, 0, k === 'pinch' ? .3 : .12, k === 'thumb' ? -.85 * g : 0, ink, gap, k === 'ice' && m < 0);
 }
