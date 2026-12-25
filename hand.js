@@ -6,7 +6,7 @@ class Euro { constructor(c, b) { this.c = c; this.b = b; this.x = null; this.d =
 // ---- hazır pozlar (metre; y yukarı, z izleyene doğru)
 const MCP = [[-.026, .090, .002], [-.004, .095, .004], [.017, .089, .002], [.036, .077, -.003]], FL = [[.044, .026, .022], [.049, .030, .023], [.045, .028, .023], [.035, .021, .020]], SP = [-.13, -.02, .10, .22];
 const TH0 = [[-.024, .020, .010], [-.048, .046, .016], [-.066, .070, .018], [-.080, .094, .016]], TH1 = [[-.022, .022, .014], [-.036, .050, .032], [-.020, .068, .046], [.004, .072, .050]];
-export const POSE = { open: [0, .06, .05, .06, .08, 0], fist: [1, 1, 1, 1, 1, 0], point: [.9, .03, 1, 1, 1, 0], two: [.95, .03, .03, 1, 1, 0], horns: [.9, .03, 1, 1, .04, 0], pinch: [.3, .46, .16, .10, .06, 1], three: [1, .03, .02, .04, 1, 0], four: [1, .05, .03, .05, .08, 0], ice: [0, .10, .08, .10, .12, 0], duo: [0, .08, .06, .08, .10, 0], thumb: [0, 1, 1, 1, 1, 0], ball: [.12, .20, .17, .20, .24, 0] };
+export const POSE = { open: [0, .06, .05, .06, .08, 0], fist: [1, 1, 1, 1, 1, 0], point: [.9, .03, 1, 1, 1, 0], two: [.95, .03, .03, 1, 1, 0], horns: [.9, .03, 1, 1, .04, 0], pinch: [.3, .46, .16, .10, .06, 1], three: [1, .03, .02, .04, 1, 0], four: [1, .05, .03, .05, .08, 0], ice: [0, .10, .08, .10, .12, 0], duo: [0, .08, .06, .08, .10, 0], thumb: [0, 1, 1, 1, 1, 0], shaka: [0, 1, 1, 1, .02, 0], ball: [.12, .20, .17, .20, .24, 0] };
 export function buildPose(c, o = []) {
   const J = [[0, 0, 0]]; for (let i = 0; i < 4; i++) J.push(TH0[i].map((v, k) => v + (TH1[i][k] - v) * c[0]));
   for (let f = 0; f < 4; f++) { let p = MCP[f].slice(), a = -.06; J.push(p); const s = SP[f] * (1 - c[f + 1] * .8) * (c[1] < .3 && c[2] < .3 && c[3] > .5 ? 1.7 : 1), B = [1.45, 1.75, 1.0];
@@ -24,6 +24,8 @@ export function classify(w) {
   if (c[0] && c[1] && c[2] && c[3]) { const side = len(w[4], w[17]) / (len(w[5], w[17]) + 1e-9), up = len(w[4], w[6]) / ps, st = bend(2, 3, 4);
     if (side > 1.5 && up > .56 && st > .78) return 'thumb'; return Math.max(...t) < .68 && (t[0] + t[1] + t[2] + t[3]) / 4 < .57 && !(side > 1.5 && up > .5) ? 'fist' : ''; }
   if (o[0] && o[1] && o[2] && c[3]) return 'three'; if (n === 4 || (n === 3 && !c.includes(true))) return n === 4 && len(w[4], w[17]) / (len(w[5], w[17]) + 1e-9) < 1.4 && len(w[4], pc) / ps < .7 ? 'four' : 'open'; // başparmak avuca katlıysa dört parmak
+  // başparmak ve serçe: yüzük parmağı serçeyle birlikte biraz açılır, ona pay bırakılır. Başparmak yana açık olmalı
+  if (o[3] && c[0] && c[1] && e[2] < .50 && t[2] < .72 && len(w[4], w[17]) / (len(w[5], w[17]) + 1e-9) > 1.25 && len(w[4], w[6]) / ps > .42) return 'shaka';
   if (o[0] && o[3] && c[1] && c[2]) return 'horns'; if (o[0] && o[1] && c[2] && c[3]) return 'two'; if (o[0] && c[1] && c[2] && c[3]) return 'point'; return '';
 }
 
@@ -45,7 +47,7 @@ export function createTracker(video, on) {
   function boot() {
     if (w || main) return; T.state = 'yükleniyor'; T.err = '';
     try {
-      w = new Worker('hand-worker.js?v=112'); T.mode = 'ayrı';
+      w = new Worker('hand-worker.js?v=113'); T.mode = 'ayrı';
       w.onmessage = e => { const d = e.data; if (d.type === 'ready') { ready = true; T.state = 'hazır'; on(null); } else if (d.type === 'fail') { T.err = d.err; fallback(); } else res(d); };
       w.onerror = e => { T.err = e.message || 'işçi açılamadı'; fallback(); };
       w.postMessage({ type: 'init', base });

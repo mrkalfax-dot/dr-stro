@@ -48,7 +48,7 @@ export const SIM = H + HAND + `
 in vec4 aP,aV,aN,aS,aH;
 out vec4 oP,oV,oN;
 uniform float uT,uDt,uForm,uHeat,uKick,uHold,uField,uTrailW,uFloor,uSpin,uSpeed,uTight,uCount,uWide;
-uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; uniform float uTf,uBall,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot,uGal,uInf,uMor; uniform vec3 uPr,uFc,uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
+uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; uniform vec2 uSea; uniform float uTf,uBall,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot,uGal,uInf,uMor; uniform vec3 uPr,uFc,uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
 vec3 flow(vec3 p,float t){return vec3(sin(p.y*1.9+t)+cos(p.z*2.3-t*.7),sin(p.z*2.1+t*1.1)+cos(p.x*1.7+t*.6),sin(p.x*2.2-t*.9)+cos(p.y*1.8+t*.8));}
 float hsh(float x){return fract(sin(x*91.17)*4371.3);}
 // çizgi: yaşa göre geçmiş; 0 parmak ucu, 1 kuyruğun sonu
@@ -92,8 +92,8 @@ void main(){
     G.y+= 1.25*exp(-rr*rr*.75)*pow(aS.z,.7);
   }
   bool sB=role<.5&&fract(aS.x*57.31+aS.z*13.7)<.5*uTwo; if(sB)hB=1;
-  float jw=0., bh=0.; float fm=sB?uForm2:uForm, hh=sB?uHeat2:uHeat, bt=0.; vec3 hc=sB?uC2:uC, hcq=sB?uC2q:uCq;
-  vec3 T=G, Tp=G; vec3 tn=vec3(0,1,0), pnn=vec3(0.);
+  float jw=0., bh=0., foam=0.; float fm=sB?uForm2:uForm, hh=sB?uHeat2:uHeat, bt=0.; vec3 hc=sB?uC2:uC, hcq=sB?uC2q:uCq;
+  vec3 T=G, Tp=G; float fla=0.; vec3 tn=vec3(0,1,0), pnn=vec3(0.);
   vec3 ax=normalize(uAx), e1=normalize(cross(ax,vec3(.03,.1,1.))), e2=cross(ax,e1);
   if(role<.5){
     int part=int(aH.x+.5);
@@ -103,6 +103,8 @@ void main(){
     // önkol tabana doğru çözülür
     if(part==16){ float lo=smoothstep(.45,1.,aH.y); vec3 j=(aS.xyz-.5)*lo*vec3(.75,.25,.75); a+=j;b+=j; w*=1.-lo*step(.55,aS.w)*.0; }
     if(uIce>.001&&part<16&&aS.w>.66){ float q=uIce*(.01+.09*pow((aS.w-.66)/.34,2.)); a+=nn*q; b+=nq*q; }
+    // yumruk tam ısınınca elin yüzeyinden alev dilleri yükselir
+    float fl=smoothstep(.55,1.05,hh); if(fl>.001&&part<16&&aS.w>.74){ float q=fract(uT*(1.3+.9*aS.x)+aS.y*7.), z=q*(1.-.35*q); fla=fl*q; vec3 d=(nn*.45+vec3(sin(uT*5.+a.y*7.+aS.x*6.)*.28*q,1.15,0.))*z*fl*uS*.083*(.35+1.0*aS.z*aS.z); a+=d; b+=d; }
     if(uField>.001&&!sB){
       float st1=floor(aS.x*18.), fi=st1/18.*6.2832+uSpin*.06, th=fract(aS.y+uT*.09)*3.14159, R=(1.15+.75*hsh(st1+3.))*uS*mix(.080,.105,smoothstep(3.6,5.,uWide))+.10*pow(aS.z,4.), s=sin(th);
       vec3 f=uC+R*s*s*(s*(cos(fi)*e1+sin(fi)*e2)+cos(th)*ax*1.25)+(aS.xyz-.5)*vec3(.0,.07,.07);
@@ -147,6 +149,15 @@ void main(){
       float top=max(uC.y+1.35-uFloor,2.4);
       vec3 f=vec3(uC.x+sin(uT*1.2+k*3.)*.20*(1.-k)+cos(an)*R, uFloor+k*top, uC.z*.5+sin(an)*R)+jit*2.;
       a=mix(a,f,uTor);
+    }
+    // başparmak ve serçe: elin üstüne kıvrılan dev dalga. İç yüz yukarı akar, tepeden köpük dökülür, arkada derinliğe uzanır
+    if(uSea.x>.001){
+      float us=uS*.083, zz=fract(aS.x*37.7), zq=mix(zz,(floor(zz*26.)+.5)/26.,.78), z=.55-3.9*zq, k=fract(aS.y+uT*(.15+.05*hsh(floor(zz*26.)))), kind=aS.w, br=.93+.07*sin(uT*.9);
+      float en=radians(mix(8.,72.,zq)+13.*sin(uT*.8+zq*5.)), ph=mix(radians(262.),en,k), rip=.05*sin(zq*21.+ph*3.-uT*1.6)+.035*sin(ph*9.+zq*8.+uT*2.); vec2 q2;
+      if(kind<.62){ float R=mix(1.98,1.52,k)*br+rip+(aS.z-.5)*.07; q2=vec2(cos(ph),sin(ph)*1.10)*R; }
+      else if(kind<.86){ float m=aS.y, a0=radians(112.); vec2 top=vec2(cos(a0),sin(a0)*1.10)*(1.80*br+.16); q2=vec2(top.x-3.1*m,mix(top.y,(uFloor-uC.y)/us+.1,1.-pow(1.-m,1.7)))+rip*1.6; }
+      else { float f=k, R=1.52*br; vec2 lp=vec2(cos(en),sin(en)*1.10)*R; q2=lp+vec2(.25+.9*(aS.z-.35),.30*aS.x)*f*1.5+vec2(0.,-2.6*f*f)+(vec2(fract(aS.z*17.),fract(aS.x*91.))-.5)*(.12+.30*f); }
+      vec3 f=uC+vec3(q2.x*uSea.y,q2.y,z)*us; f.y=max(f.y,uFloor); a=mix(a,f,uSea.x); foam=uSea.x*(kind>.86?.30:.16*smoothstep(.80,1.,k)*step(kind,.62)+.05*step(.72,aS.z));
     }
     // dört parmak: dört kollu galaksi. Çekirdek parlak ve şişkin, kollar dışa doğru incelir; içi hızlı, dışı yavaş döner
     if(uGal>.001){
@@ -208,13 +219,14 @@ void main(){
   }else{
     if(uTrailW>.001&&aS.w>.25){ vec4 q=vec4(aS.x,aS.z,aS.y,aS.w); T=mix(T,silk(q,pow(aS.z,.9)),uTrailW); }
     if(uTor>.001&&aS.w>.45){ float k=fract(aS.z+uT*.13), an=aS.x*40.+uSpin*1.5+k*4., R=.35+1.7*k*k; T=mix(T,vec3(uC.x+cos(an)*R,uFloor+k*k*2.6,sin(an)*R),uTor*(1.-smoothstep(1.2,3.6,length(G.xz-uC.xz)))); }
+    if(uSea.x>.001) T.y+=uSea.x*(.24+.20*sin(G.x*1.7*uSea.y-uT*1.7+G.z*.8)+.12*sin(G.x*3.3-G.z*2.1+uT*1.2)+.07*sin(G.z*4.6+uT*2.3));
     if(uWarp>.001&&aS.z>.35){ float k=fract(aS.w+uT*(.56+.28*aS.z)), rr=.9+3.9*sqrt(aS.x); T=mix(T,vec3(cs(aS.y*6.2832)*rr,mix(-15.,uCz-4.6,k)),uWarp); w=uWarp; }
     T+=vec3(0,.05*uHeat*abs(sin(uT*23.+aS.x*90.)),0);
   }
   vec3 to=T-p; float dist=length(to);
   float K=role<.5?95.:role<1.5?46.:28., D=role<.5?15.:role<1.5?10.5:9.;
   K*=uHold*mix(.55+.75*aS.w,1.,lock); D*=mix(.10,1.,uHold);
-  if(role<1.5) K*=mix(.32,1.,w); if(role>.5&&role<1.5){ float fs=max(max(uTor,uTwo),max(max(jw,max(uMa*.7,uWarp*1.6)),max(max(uTrailW,max(uGal,uInf)),uBall*1.5))); K*=(1.+1.6*fs)*uRel; D*=(1.+.6*fs)*mix(.25,1.,uRel); }
+  if(role<1.5) K*=mix(.32,1.,w); if(role>.5&&role<1.5){ float fs=max(max(uTor,uTwo),max(max(jw,max(uMa*.7,uWarp*1.6)),max(max(uTrailW,max(uSea.x*1.3,max(uGal,uInf))),uBall*1.5))); K*=(1.+1.6*fs)*uRel; D*=(1.+.6*fs)*mix(.25,1.,uRel); }
   if(uMor>.01&&role>.5&&role<1.5) K*=mix(1.,.45+1.2*aS.w,clamp(uMor,0.,1.));
   if(role>1.5&&uTrailW>.01&&aS.w>.25){ K*=1.+2.6*uTrailW; D*=1.+.9*uTrailW; }
   // yıldız kameraya varınca baştan başlar: uzaktaki yerine ışınlanır, geri uçmaz
@@ -248,10 +260,11 @@ void main(){
   if(p.y<uFloor-.02){p.y=uFloor-.02; v.y=abs(v.y)*.25; v.xz*=.8;}
   float part16=aH.x>15.5&&aH.x<16.5?1.-smoothstep(.0,.8,aH.y):1.;
   float crack=smoothstep(.30,1.05,.40+.26*(sin(aH.y*8.+aH.x*4.1+uT*1.3)+sin(aH.z*13.+aH.x*2.3-uT*.9)+.6*sin(aH.y*17.-aH.z*21.+aH.x))+hh*.30);
-  float ht=role<.5?hh*crack*w*(part16*.55+.45):0.;
+  crack=mix(crack,1.02,smoothstep(.70,1.08,hh)*.85);
+  float ht=role<.5?hh*crack*w*(part16*.55+.45)*(1.-.42*fla):0.;
   if(role>.5&&role<1.5){
     float glow=max(max(uMa*(.02+.13*step(.50,aS.x)*step(aS.x,.68)),uTwo*mix(.012+.07*step(.60,aS.x)*step(.5,aS.w)*uDna,.03+.10*uJp*step(aS.z,.5),uJoin)),max(max(jw*.22,uPw*.45*(1.-smoothstep(.10,.42,length(p-uPp)))),max(uWarp*.30,uTrailW*.40*exp(-aS.y*7.))));
-    glow=max(glow,max(uGal*(aS.w<.20?.16*(1.-aS.y):.13*step(.80,fract(aS.z*7.7))*(1.-.6*aS.y)),uInf*.10*step(.80,aS.z))); glow=mix(glow,bh<.5?.05*step(.93,aS.z):bh<1.5?.09*step(.80,aS.z)*step(aS.y,.62):.10,uBall); ht=-glow*w;
+    glow=max(glow,max(uGal*(aS.w<.20?.16*(1.-aS.y):.13*step(.80,fract(aS.z*7.7))*(1.-.6*aS.y)),max(foam,uInf*.10*step(.80,aS.z)))); glow=mix(glow,bh<.5?.05*step(.93,aS.z):bh<1.5?.09*step(.80,aS.z)*step(aS.y,.62):.10,uBall); ht=-glow*w;
   } else if(role>1.5) ht=-uWarp*.25*step(.35,aS.z);
   if(uDrift>.5&&role<1.5) ht=min(ht,-.45*step(.88,aS.w)*(.5+.5*sin(uT*2.3+aS.x*60.)));
   heat+=(ht-heat)*(1.-exp(-uDt*(ht>heat?5.:mix(3.2,1.5,lock))));

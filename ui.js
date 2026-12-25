@@ -4,13 +4,14 @@ import { buildPose, POSE } from './hand.js';
 // Sıra, kolaydan zora öneri sırasıdır. ad: şeklin adı, el: nasıl yapılır
 export const SHAPES = [
   { k: 'open', ad: 'Büyü halkaları', el: 'Elini aç' },
-  { k: 'fist', ad: 'Patlama', el: 'Yumruğunu sık, ısınsın, birden aç' },
+  { k: 'fist', ad: 'Patlama', el: 'Yumruğunu sık, alev alınca birden aç' },
   { k: 'two', ad: 'Sonsuzluk', el: 'İki parmağını kaldır' },
   { k: 'four', ad: 'Galaksi', el: 'Başparmağını katla, dört parmağını kaldır' },
   { k: 'ball', ad: 'Gezegen', el: 'Avucunu yukarı çevir' },
   { k: 'point', ad: 'Işık izi', el: 'Tek parmağınla havada çiz' },
   { k: 'three', ad: 'Hortum', el: 'Üç parmağını kaldır' },
   { k: 'thumb', ad: 'Uzay yolculuğu', el: 'Yumruğunu sık, başparmağını kaldır' },
+  { k: 'shaka', ad: 'Dev dalga', el: 'Başparmağını ve serçe parmağını aç, elini yana eğ' },
   { k: 'duo', ad: 'Zincir', el: 'İki avucunu aç, karşılıklı tut' },
   { k: 'rings', ad: 'Büyük halka', el: 'Zinciri kur, avuçlarını yaklaştır' },
   { k: 'pinch', ad: 'Disk', el: 'Başparmağınla işaret parmağını birleştir' },
@@ -55,12 +56,12 @@ export function drawHand(c, k, t, ink = '#f2f0f4') {
   const x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
   const cyc = t === null ? .6 : (t % 3) / 3, g = t === null ? 1 : ease(clamp((cyc - .08) / .2)) * (1 - ease(clamp((cyc - .86) / .14)));
   if (k === 'ball') { palmUp(x, W, H, g, t, ink); return; }
-  const to = POSE[k === 'rings' ? 'duo' : k], from = k === 'open' || k === 'duo' || k === 'rings' ? to : k === 'thumb' ? POSE.fist : POSE.open;
+  const to = POSE[k === 'rings' ? 'duo' : k], from = k === 'open' || k === 'duo' || k === 'rings' ? to : k === 'thumb' || k === 'shaka' ? POSE.fist : POSE.open;
   let q = k === 'fist' && t !== null ? ease(clamp((cyc - .05) / .22)) * (1 - ease(clamp((cyc - .66) / .06))) : g; const p = to.map((v, i) => lerp(from[i], v, k === 'fist' && t === null ? 1 : q)), P = buildPose(p), gap = Math.max(1.5, H * .014);
   let sc = H * 4.1, ox = W / 2, oy = H * .52;
   if (k === 'duo' || k === 'rings') { sc = H * 2.9; const d = W * (k === 'duo' ? .27 : lerp(.29, .155, g)); hand(x, P, ox - d, oy, sc, 1, 0, .25, -.10, ink, gap); hand(x, P, ox + d, oy, sc, -1, 0, .25, -.10, ink, gap); return; }
   if (k === 'point' && t !== null) { ox += Math.cos(t * 2.4) * W * .08; oy += Math.sin(t * 2.4) * H * .06; }
   if (k === 'open' && t !== null) ox += Math.sin(t * 2.1) * W * .03;
   const m = k === 'ice' ? (t === null ? -1 : Math.cos(Math.PI * g)) : 1;
-  hand(x, P, ox, oy, sc, Math.abs(m) < .12 ? .12 * Math.sign(m || 1) : m, 0, k === 'pinch' ? .3 : .12, k === 'thumb' ? -.85 * g : 0, ink, gap, k === 'ice' && m < 0);
+  hand(x, P, ox, oy, sc, Math.abs(m) < .12 ? .12 * Math.sign(m || 1) : m, 0, k === 'pinch' ? .3 : .12, k === 'thumb' ? -.85 * g : k === 'shaka' && t !== null ? Math.sin(t * 2.1) * .28 * g : 0, ink, gap, k === 'ice' && m < 0);
 }
