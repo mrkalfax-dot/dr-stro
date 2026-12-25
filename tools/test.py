@@ -67,7 +67,7 @@ async def main():
     r = await g.evaluate("(()=>{let m=1,d=0,p=__t.st.join;for(let i=0;i<150;i++){__t.tp.x=.26-Math.min(.26,i*.0024);__t.step(1/60);m=Math.min(m,__t.st.rel);d=Math.max(d,Math.abs(__t.st.join-p));p=__t.st.join}__t.frame(60);return [m,d,__t.st.join]})()"); ck('yavaş ayrılınca yumuşakça zincire dönüyor', r[0] > .9 and r[1] < .06 and r[2] < .05, r)
     await g.evaluate("__t.tp.x=.3;__t.frame(200)"); r = await g.evaluate("(()=>{let h=0;for(let i=0;i<40;i++){__t.tp.x=Math.max(0,.3-i*.02);__t.step(1/60);h|=__t.st.rel<.15}return [h,__t.st.hot]})()"); ck('hızlı ayrılınca patlıyor', r == [1, 0], r)
     await g.evaluate("__t.tp.x=0;__t.tp.pose='open';__t.frame(200)")
-    for i, q in enumerate(('glass', 'solar', 'silk')):
+    for i, q in enumerate(('glass', 'solar', 'bird')):
       await g.evaluate(f"__t.tp.pose='duo';__t.tp.m='{q}';__t.frame(260)"); r = await g.evaluate('__t.st.m4'); n = await g.evaluate(red); ck('iki el: ' + q, r[i] > .95 and sum(r) < 1.05 and n == 0 and await g.evaluate('__t.E.read().every(Number.isFinite)&&!__t.E.err()'), [r, n])
     await g.evaluate("__t.tp.m='sun';__t.frame(260)"); ck('iki yumruk: güneş', await g.evaluate('__t.st.m4[3]>.95&&__t.charge===1&&__t.st.hold===1'))
     await g.evaluate("__t.tp.m='';__t.tp.pose='open';__t.frame(5)"); ck('güneş patlıyor', await g.evaluate('__t.st.hold<.2'))
@@ -78,6 +78,8 @@ async def main():
     await g.evaluate("__t.tp.pose='shaka';__t.frame(200)"); ck('başparmak ve serçe: dev dalga', await g.evaluate('__t.st.sea>.95&&__t.st.ma===0'))
     for n, want in ((12, 0), (60, 0), (95, 0)): # kısa ya da yarım yumruk: patlamaz; anlık kapanışta kızıllık da olmaz
       await g.evaluate(f"__t.tp.pose='open';__t.frame(150);__t.tp.pose='fist';__t.frame({n})"); q = await g.evaluate(red); r = await g.evaluate("(()=>{__t.tp.pose='open';let b=0;for(let i=0;i<90;i++){__t.step(1/60);b|=__t.st.hold<.9}return [b,__t.st.heat]})()"); ck(f'{n/60:.1f} sn yumruk patlamıyor', r[0] == want and r[1] < .35 , [q, r])
+    await g.evaluate("__t.tp.pose='open';__t.frame(150);__t.tp.pose='fist';__t.frame(150)"); r = [await g.evaluate('__t.st.rage')]; await g.evaluate('__t.frame(320)'); r += await g.evaluate('[__t.st.rage,__t.st.hold]'); ck('yumruk tutuldukça üst kademe', r[0] < .1 and r[1] > .95 and r[2] == 1, r)
+    await g.evaluate("__t.tp.pose='open';__t.frame(5)"); ck('üst kademe patlıyor', await g.evaluate('__t.st.hold<.2&&!__t.E.err()&&__t.E.read().every(Number.isFinite)')); await g.evaluate('__t.frame(400)'); ck('sonra eski hâline dönüyor', await g.evaluate('__t.st.rage<.01&&__t.st.hold===1'), await g.evaluate('[__t.st.rage,__t.st.hold]'))
     await g.evaluate("__t.tp.pose='open';__t.frame(60);__t.tp.pose='fist';__t.frame(150);__t.tp.pose='open';__t.frame(4)"); ck('yumruk açılınca patlıyor', await g.evaluate('__t.st.hold<.2&&__t.charge===0'))
     await g.evaluate('__t.frame(45)'); ck('hemen toplanmıyor, süzülüyor', await g.evaluate('__t.st.hold===0&&__t.st.drift>.5'))
     r = await g.evaluate("(()=>{__t.tp.pose='fist';let a=0,b=0;for(let i=1;i<200;i++){__t.step(1/60);if(!a&&__t.st.hold>0)a=i;if(!b&&__t.st.hold===1){b=i;break}}return [a/60,(b-a)/60]})()"); ck('emin olunca 1,02 saniyede toplanıyor', .0 < r[0] < .3 and .9 < r[1] < 1.1, r)

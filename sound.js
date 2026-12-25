@@ -17,7 +17,7 @@ const V = {
   rings: { n: [[110, .34], [146.8, .34], [220, .34], [277.2, .16], [293.7, .22], [440, .10]], w: 'triangle', lp: 1050, br: .18, g: .115 },
   glass: { n: [[110, .4], [146.8, .3], [220, .2]], w: 'triangle', lp: 760, br: .24, g: .080, air: [900, .5], ev: [[440, 370, 293.7, 220], .9, .024, 1.8, 1] },
   solar: { n: [[73.4, .4], [146.8, .36], [220, .30], [329.6, .12]], w: 'triangle', lp: 800, br: .11, g: .100, ev: [[440, 587.3, 659.3, 880], 1.3, .020, 2.8] },
-  silk:  { n: [[220, .34], [293.7, .26], [440, .10]], w: 'sine', lp: 1000, br: .38, g: .075, air: [520, .45] },
+  bird:  { n: [[220, .34], [293.7, .26], [440, .10]], w: 'sine', lp: 1000, br: .38, g: .075, air: [520, .45] },
   drift: { n: [[146.8, .3], [220, .3], [329.6, .14]], w: 'sine', lp: 800, br: .09, g: .070 }
 };
 export function createSound() {
@@ -61,7 +61,7 @@ export function createSound() {
     tick(heat, mix = {}) { if (!ok()) return; const t = c.currentTime;
       if (heat > .004) { fst.off = t + 1.5; plug(fst, true, rumG, humG); } else if (fst.on && t > fst.off) plug(fst, false, rumG, humG);
       if (tickN++ % 3 === 0 && fst.on) { rumG.gain.setTargetAtTime(heat * heat * .50, t, .08); rumF.frequency.setTargetAtTime(55 + heat * 150, t, .1); humG.gain.setTargetAtTime(Math.pow(heat, 1.25) * .20, t, .06); humF.frequency.setTargetAtTime(220 + heat * heat * 900, t, .08); lfoG.gain.setTargetAtTime(.06 + heat * .12, t, .1); for (const [o, m] of hum) o.frequency.setTargetAtTime(73.4 * m * (1 + heat), t, .06); }
-      for (const k in voices) { const s = voices[k], x = Math.max(0, Math.min(1, mix[k] || 0)) * (1 - heat * .8); s.x = x; if (x > .004) { s.off = t + 2.5; plug(s, true, s.G); } else if (s.on && t > s.off) plug(s, false, s.G); if (Math.abs(x - s.last) > .015 || (x === 0 && s.last !== 0)) { s.G.gain.setTargetAtTime(x * x * s.v.g, t, x > s.last ? .35 : .25); s.last = x; }
+      for (const k in voices) { const s = voices[k], x = Math.max(0, Math.min(1, mix[k] || 0)) * Math.max(0, 1 - heat * .8); s.x = x; if (x > .004) { s.off = t + 2.5; plug(s, true, s.G); } else if (s.on && t > s.off) plug(s, false, s.G); if (Math.abs(x - s.last) > .015 || (x === 0 && s.last !== 0)) { s.G.gain.setTargetAtTime(x * x * s.v.g, t, x > s.last ? .35 : .25); s.last = x; }
         const ev = s.v.ev; if (ev) { if (x < .6) s.at = Math.max(s.at, t + .35); else if (t > s.at) { const N = ev[0]; chime(N[ev[4] ? s.i++ % N.length : Math.random() * N.length | 0], ev[2] * (.75 + Math.random() * .25), ev[3], t + .02); s.at = t + ev[1] * (ev[4] ? 1 : .7 + Math.random() * .8); } } }
       if (t > nextN) { idx = Math.max(0, Math.min(11, idx + [-2, -1, -1, 1, 1, 2, 3, -3][Math.random() * 8 | 0])); const d = 2.4 + Math.random() * 2; ney(146.83 * 2 ** (HIC[idx] / 12), .042, d, t + .02); if (nn++ % 4 === 0) { ney(73.4, .06, 8, t); ney(110, .035, 8, t); } nextN = t + d + 1.6 + Math.random() * 3; } },
     boom(k = 1) { if (!ok()) return; const t = c.currentTime + .005; humG.gain.cancelScheduledValues(t); humG.gain.setTargetAtTime(0, t, .012);

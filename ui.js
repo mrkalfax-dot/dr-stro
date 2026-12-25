@@ -16,7 +16,7 @@ export const SHAPES = [
   { k: 'rings', ad: 'Büyük halka', el: 'Zinciri kur, avuçlarını yaklaştır' },
   { k: 'glass', ad: 'Kum saati', el: 'Bir elini öbürünün üstüne getir' },
   { k: 'solar', ad: 'Güneş sistemi', el: 'İki avucunu da yukarı çevir' },
-  { k: 'silk', ad: 'İpek', el: 'İki elinde de başparmağınla işaret parmağını birleştir, ellerini aç' },
+  { k: 'bird', ad: 'Anka', el: 'İki elinde de başparmağınla işaret parmağını birleştir, kanat çırpar gibi oynat' },
   { k: 'sun', ad: 'Güneş', el: 'İki yumruğunu sık, alev alınca birden aç' },
   { k: 'pinch', ad: 'Disk', el: 'Başparmağınla işaret parmağını birleştir' },
   { k: 'horns', ad: 'Manyetik alan', el: 'İşaret ve serçe parmağını kaldır' },
@@ -63,13 +63,19 @@ export function drawHand(c, k, t, ink = '#f2f0f4') {
   if (k === 'ball') { palmUp(x, W, H, g, t, ink); return; }
   if (k === 'solar') { for (const m of [1, -1]) { x.save(); x.translate(W / 2 - m * W * .245, H * .60); x.scale(m * .48, .56); x.translate(-W / 2, -H / 2); palmUp(x, W, H, g, t, ink, 1); x.restore(); } const a = t === null ? .7 : t * 2.2, r = H * .065 * (.4 + .6 * g); x.fillStyle = x.strokeStyle = ink; x.lineWidth = Math.max(1.5, H * .012); x.beginPath(); x.ellipse(W / 2, H * .36, W * .27 * g + 1, H * .10 * g + 1, 0, 0, 7); x.stroke(); for (const [px, py, q] of [[0, 0, r], [Math.cos(a) * W * .27 * g, Math.sin(a) * H * .10 * g, r * .55]]) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(W / 2 + px, H * .36 + py, q + H * .014, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; x.beginPath(); x.arc(W / 2 + px, H * .36 + py, q, 0, 7); x.fill(); } return; }
   if (k === 'glass') { const P = buildPose(POSE.duo), sc = H * 2.0, d = H * lerp(.12, .315, g); hand(x, P, W * .5, H * .5 - d, sc, 1, 0, .25, -1.45, ink, H * .012); hand(x, P, W * .5, H * .5 + d, sc, -1, 0, .25, -1.45, ink, H * .012); x.globalAlpha = g; x.fillStyle = ink; const a = W * .095, b = H * .125; x.beginPath(); x.moveTo(W / 2 - a, H / 2 - b); x.lineTo(W / 2 + a, H / 2 - b); x.lineTo(W / 2, H / 2); x.lineTo(W / 2 + a, H / 2 + b); x.lineTo(W / 2 - a, H / 2 + b); x.lineTo(W / 2, H / 2); x.closePath(); x.fill(); x.globalAlpha = 1; return; }
-  const to = POSE[k === 'rings' ? 'duo' : k === 'silk' ? 'pinch' : k === 'sun' ? 'fist' : k], from = k === 'open' || k === 'duo' || k === 'rings' ? to : k === 'thumb' || k === 'shaka' ? POSE.fist : POSE.open;
+  const to = POSE[k === 'rings' ? 'duo' : k === 'bird' ? 'pinch' : k === 'sun' ? 'fist' : k], from = k === 'open' || k === 'duo' || k === 'rings' ? to : k === 'thumb' || k === 'shaka' ? POSE.fist : POSE.open;
   let q = k === 'fist' && t !== null ? ease(clamp((cyc - .05) / .22)) * (1 - ease(clamp((cyc - .66) / .06))) : g; const p = to.map((v, i) => lerp(from[i], v, k === 'fist' && t === null ? 1 : q)), P = buildPose(p), gap = Math.max(1.5, H * .014);
   let sc = H * 4.1, ox = W / 2, oy = H * .52;
   if (k === 'duo' || k === 'rings') { sc = H * 2.9; const d = W * (k === 'duo' ? .27 : lerp(.29, .155, g)); hand(x, P, ox - d, oy, sc, 1, 0, .25, -.10, ink, gap); hand(x, P, ox + d, oy, sc, -1, 0, .25, -.10, ink, gap); return; }
-  if (k === 'silk' || k === 'sun') { sc = H * 2.7; const d = W * (k === 'silk' ? lerp(.20, .31, g) : .30); for (const m of [1, -1]) hand(x, P, ox - m * d, oy, sc, m, 0, .25, k === 'silk' ? -.5 : -.08, ink, gap); x.strokeStyle = x.fillStyle = ink;
+  if (k === 'sun') { sc = H * 2.7; const d = W * .30; for (const m of [1, -1]) hand(x, P, ox - m * d, oy, sc, m, 0, .25, -.08, ink, gap); x.strokeStyle = x.fillStyle = ink;
     if (k === 'sun') { x.globalAlpha = g; x.beginPath(); x.arc(ox, oy, W * .075 * g + 1, 0, 7); x.fill(); x.lineWidth = Math.max(1.5, H * .014); for (let i = 0; i < 8; i++) { const a = i * .785 + (t || 0) * .6; x.beginPath(); x.moveTo(ox + Math.cos(a) * W * .10 * g, oy + Math.sin(a) * W * .10 * g); x.lineTo(ox + Math.cos(a) * W * .135 * g, oy + Math.sin(a) * W * .135 * g); x.stroke(); } x.globalAlpha = 1; }
-    else { x.globalAlpha = g; x.lineWidth = Math.max(1.5, H * .014); for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(ox - d * .50, oy - H * .12); x.quadraticCurveTo(ox, oy + H * (-.08 + i * .13), ox + d * .50, oy - H * .12); x.stroke(); } x.globalAlpha = 1; } return; }
+    return; }
+  // anka: altta iki tutam, üstte kanat çırpan kuş
+  if (k === 'bird') { for (const m of [1, -1]) hand(x, P, ox - m * W * .25, H * .74, H * 2.25, m, 0, .3, -.12, ink, gap);
+    const f = t === null ? .75 : .5 + .5 * Math.sin(t * 5), cy = H * .27, w = W * .36, tip = cy - H * (.02 + .17 * f); x.fillStyle = ink; x.globalAlpha = .35 + .65 * g;
+    for (const m of [1, -1]) { x.beginPath(); x.moveTo(ox, cy - H * .035); x.quadraticCurveTo(ox + m * w * .45, cy - H * (.09 + .13 * f), ox + m * w, tip); for (let i = 1; i <= 4; i++) { const u = 1 - i / 4.6, yy = lerp(cy + H * .02, tip, u * u); x.lineTo(ox + m * w * (u + .10), yy + H * .085); x.lineTo(ox + m * w * u, yy + H * .035); } x.lineTo(ox, cy + H * .07); x.closePath(); x.fill(); }
+    x.beginPath(); x.ellipse(ox, cy + H * .02, W * .034, H * .085, 0, 0, 7); x.fill(); x.beginPath(); x.arc(ox, cy - H * .085, H * .032, 0, 7); x.fill(); x.beginPath(); x.moveTo(ox + W * .02, cy - H * .105); x.lineTo(ox + W * .085, cy - H * .075); x.lineTo(ox + W * .02, cy - H * .06); x.closePath(); x.fill();
+    for (const m of [-1, 0, 1]) { x.beginPath(); x.moveTo(ox - W * .018, cy + H * .08); x.lineTo(ox + m * W * .075 - W * .022, cy + H * .215); x.lineTo(ox + m * W * .075 + W * .022, cy + H * .215); x.lineTo(ox + W * .018, cy + H * .08); x.closePath(); x.fill(); } x.globalAlpha = 1; return; }
   if (k === 'point' && t !== null) { ox += Math.cos(t * 2.4) * W * .08; oy += Math.sin(t * 2.4) * H * .06; }
   if (k === 'open' && t !== null) ox += Math.sin(t * 2.1) * W * .03;
   const m = k === 'ice' ? (t === null ? -1 : Math.cos(Math.PI * g)) : 1;
