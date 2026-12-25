@@ -2,7 +2,7 @@ import { createEngine } from './engine.js';
 import { SHAPES, byKey, drawHand } from './ui.js';
 import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
 import { createSound } from './sound.js';
-const VER = 'v115', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+const VER = 'v116', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
@@ -263,7 +263,7 @@ function squeeze() { clearTimeout(selT); tp.pose = sel === 'sun' ? 'duo' : 'fist
 function letGo() { clearTimeout(selT); tp.pose = 'open'; if (sel === 'fist' || sel === 'sun') { sel = 'open'; mark('open'); } if (sel !== 'open') selT = setTimeout(() => { if (live === 'touch') tp.pose = poseOf(sel); }, 900); }
 function pick(k) { clearTimeout(selT); sel = k; tp.pose = poseOf(k); tp.m = M4.includes(k) ? k : ''; tp.x = k === 'rings' ? .26 : 0; mark(k); }
 // klavye: oklar eli taşır, boşluk yumruk yapar, rakamlar şekil seçer
-addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && live !== 'demo') { $('#bBack').onclick(); $('#goCam').focus(); return; } if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = 1; squeeze(); e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
+addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && (fsOn() || performance.now() - fsT < 500)) return; /* Esc önce tam ekrandan çıkarır */ if (e.key === 'Escape' && live !== 'demo') { $('#bBack').onclick(); $('#goCam').focus(); return; } if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = 1; squeeze(); e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
 addEventListener('keyup', e => { if (e.key === ' ' && tp.bk) { letGo(); tp.bk = 0; } });
 // arama gelmesi gibi bir kesintide kamera kapanırsa oyun kendiliğinden yeniden açar; açamazsa girişe döner
 let lostGL = false, camN = 0, reT = -1e9;
@@ -281,6 +281,17 @@ function enter(m) { live = m; mark('none'); document.body.classList.add('play');
 $('#goCam').onclick = goCam; const camReset = () => { camN++; $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; };
 $('#goTouch').onclick = () => { camReset(); camOff(); snd.start(); enter('touch'); };
 $('#bSnd').onclick = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); };
+// tam ekran: bilgisayar, Android ve iPad'de tarayıcının kendi tam ekranı. iPhone web sayfasına bunu vermez; orada ana ekrana ekleme yolu gösterilir.
+const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement, fsCan = document.fullscreenEnabled || document.webkitFullscreenEnabled; let fsT = -1e9;
+const fsHelp = () => msg('iPhone tam ekranı düğmeyle açtırmıyor. Safari\'de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Oyunu oradan açınca adres çubuğu olmaz.', 9000);
+async function goFull() {
+  if (!fsCan) { fsHelp(); return; }
+  try { if (fsOn()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { const r = document.documentElement; await (r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen()); } } catch (e) { msg('Tam ekran açılamadı', 2500); }
+}
+const fsMark = () => { const on = !!fsOn(), b = $('#bFull'); fsT = performance.now(); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Tam ekrandan çık' : 'Tam ekran yap'); };
+$('#bFull').hidden = fsCan ? mobile && matchMedia('(display-mode: fullscreen)').matches : !/iPhone|iPod/.test(navigator.userAgent) || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; // ana ekrandan açılmışsa zaten çubuksuzdur
+$('#bFull').onclick = goFull; for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fsMark);
+addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#bFull').hidden) goFull(); });
 $('#bBack').onclick = () => { trk.stop(); camReset(); camOff(); clearTimeout(selT); up(); live = 'demo'; demoT = 0; tp.x = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
 const cvs = $('#gl'); let pd = null;
 // telefon ekran kartını geri alırsa siyah ekranda kalınmaz: geri verildiğinde oyun kendini tazeler

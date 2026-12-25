@@ -32,6 +32,7 @@ small{font-size:14px;color:var(--gumus);text-shadow:var(--gol)}
 #top{position:fixed;top:calc(var(--t) + 6px);left:8px;right:8px;display:flex;align-items:center;pointer-events:none;filter:drop-shadow(0 1px 4px rgba(8,8,12,.8))}
 #top span{flex:1}#top button{pointer-events:auto;width:48px;height:48px;display:grid;place-items:center}
 #bBack{visibility:hidden}.play #bBack{visibility:visible}
+#bFull[hidden],#bFull .b,#bFull.on .a{display:none}#bFull.on .b{display:inline}
 #bSnd .x,#bSnd.off .w{display:none}#bSnd.off .x{display:inline}
 #msg{position:fixed;left:50%;top:calc(var(--t) + 60px);transform:translateX(-50%);width:max-content;max-width:min(88vw,460px);white-space:pre-wrap;text-align:center;text-wrap:balance;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3;padding:10px 16px;border-radius:14px;background:rgba(13,12,18,.74)}
 #msg.on{opacity:1}

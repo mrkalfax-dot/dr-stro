@@ -26,8 +26,17 @@ async def m():
     g=await page(402,812);await g.context.grant_permissions(['clipboard-read','clipboard-write']);q=await g.evaluate("(()=>{const r=document.querySelector('h1').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");await g.mouse.move(*q);await g.mouse.down();await g.wait_for_timeout(900);await g.mouse.up();await g.wait_for_timeout(300);ck('ada basılı tutunca rapor',(await g.evaluate('navigator.clipboard.readText()')).startswith('TAARRUZ v'));await g.context.close()
     # klavye ve dokunma: on üç şeklin hepsi seçilince yıldız yanıyor
     g=await page(402,812,'?test&s=.2&n=3000');await g.keyboard.press('Tab');f=[]
-    for _ in range(3):f.append(await g.evaluate("document.activeElement.id"));await g.keyboard.press('Tab')
-    ck('klavye sırası giriş',f==['goCam','goTouch','bSnd'],f)
+    for _ in range(4):f.append(await g.evaluate("document.activeElement.id"));await g.keyboard.press('Tab')
+    ck('klavye sırası giriş',f==['goCam','goTouch','bFull','bSnd'],f)
+    F="[!!document.fullscreenElement,document.querySelector('#bFull').classList.contains('on'),document.body.classList.contains('play')].join()"
+    await g.click('#goTouch');await g.click('#bFull');await g.wait_for_timeout(700);ck('düğmeyle tam ekran',await g.evaluate(F)=='true,true,true')
+    await g.keyboard.press('Escape');await g.wait_for_timeout(100);ck('Esc oyunu kapatmıyor',await g.evaluate("document.body.classList.contains('play')"));await g.evaluate("document.fullscreenElement&&document.exitFullscreen()");await g.wait_for_timeout(700);ck('tam ekrandan çıkış',await g.evaluate(F)=='false,false,true')
+    await g.evaluate("document.activeElement.blur()");await g.keyboard.press('f');await g.wait_for_timeout(700);ck('F tuşu',await g.evaluate(F)=='true,true,true');await g.click('#bFull');await g.wait_for_timeout(700);ck('düğmeyle çıkış',await g.evaluate(F)=='false,false,true');await g.click('#bBack');await g.wait_for_timeout(600)
+    for st,want in((False,False),(True,True)): # iPhone: tarayıcıda yol gösterir, ana ekrandan açılınca düğme yok
+      cc=await b.new_context(viewport={'width':402,'height':700},user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/27.2 Mobile/15E148 Safari/604.1',service_workers='block');q=await cc.new_page();await q.add_init_script("Object.defineProperty(document,'fullscreenEnabled',{value:false});Object.defineProperty(navigator,'standalone',{value:%s})"%str(st).lower());await q.goto('http://localhost:9075/?s=.15&n=1500');await q.wait_for_timeout(500)
+      ck('iPhone, ana ekran '+str(st),await q.evaluate("document.querySelector('#bFull').hidden")==want)
+      if not st:await q.click('#bFull');await q.wait_for_timeout(500);ck('iPhone yol gösteriyor','Ana Ekrana Ekle' in await q.evaluate("document.querySelector('#msg.on').textContent"));await q.screenshot(path='/tmp/ui/fs.png')
+      await cc.close()
     await g.click('#goTouch');await g.evaluate("document.activeElement.blur();__t.frame(80)");await g.keyboard.press('4');await g.evaluate("__t.frame(150)");ck('rakamla şekil',await g.evaluate("__t.shape==='four'"))
     await g.keyboard.down(' ');await g.evaluate("__t.frame(150)");await g.keyboard.up(' ');await g.evaluate("__t.frame(5)");ck('boşlukla patlama',await g.evaluate('__t.st.drift>.05||__t.st.kick>0||__t.st.hold===0'));await g.evaluate("__t.frame(260)")
     for k in ['open','two','ball','point','three','thumb','shaka','duo','rings','glass','solar','silk','sun','pinch','horns','ice']:
