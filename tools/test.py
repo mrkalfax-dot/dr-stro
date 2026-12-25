@@ -66,6 +66,12 @@ async def main():
     r = await g.evaluate("(()=>{const o=[];for(const x of [0,.05,.09,.13,.17,.26]){__t.tp.x=x;__t.frame(110);o.push(+__t.st.join.toFixed(2))}return o})()"); ck('yaklaştıkça zincir halkaya dönüşüyor', all(a <= b for a, b in zip(r, r[1:])) and r[0] < .05 and r[-1] > .95 and sum(.05 < x < .95 for x in r) >= 1, r)
     r = await g.evaluate("(()=>{let m=1,d=0,p=__t.st.join;for(let i=0;i<150;i++){__t.tp.x=.26-Math.min(.26,i*.0024);__t.step(1/60);m=Math.min(m,__t.st.rel);d=Math.max(d,Math.abs(__t.st.join-p));p=__t.st.join}__t.frame(60);return [m,d,__t.st.join]})()"); ck('yavaş ayrılınca yumuşakça zincire dönüyor', r[0] > .9 and r[1] < .06 and r[2] < .05, r)
     await g.evaluate("__t.tp.x=.3;__t.frame(200)"); r = await g.evaluate("(()=>{let h=0;for(let i=0;i<40;i++){__t.tp.x=Math.max(0,.3-i*.02);__t.step(1/60);h|=__t.st.rel<.15}return [h,__t.st.hot]})()"); ck('hızlı ayrılınca patlıyor', r == [1, 0], r)
+    await g.evaluate("__t.tp.x=0;__t.tp.pose='open';__t.frame(200)")
+    for i, q in enumerate(('glass', 'solar', 'silk')):
+      await g.evaluate(f"__t.tp.pose='duo';__t.tp.m='{q}';__t.frame(260)"); r = await g.evaluate('__t.st.m4'); n = await g.evaluate(red); ck('iki el: ' + q, r[i] > .95 and sum(r) < 1.05 and n == 0 and await g.evaluate('__t.E.read().every(Number.isFinite)&&!__t.E.err()'), [r, n])
+    await g.evaluate("__t.tp.m='sun';__t.frame(260)"); ck('iki yumruk: güneş', await g.evaluate('__t.st.m4[3]>.95&&__t.charge===1&&__t.st.hold===1'))
+    await g.evaluate("__t.tp.m='';__t.tp.pose='open';__t.frame(5)"); ck('güneş patlıyor', await g.evaluate('__t.st.hold<.2'))
+    await g.evaluate("__t.tp.pose='duo';__t.frame(330)"); ck('sonra zincire dönüyor', await g.evaluate('__t.st.m4.every(v=>v===0)&&__t.st.dna>.95'))
     await g.evaluate("__t.tp.x=0;__t.tp.pose='four';__t.frame(200)"); ck('dört parmak: galaksi', await g.evaluate('__t.st.gal>.95&&__t.st.ma===0'))
     await g.evaluate("__t.tp.pose='two';__t.frame(200)"); ck('iki parmak: sonsuzluk', await g.evaluate('__t.st.inf>.95&&__t.st.gal===0'))
     await g.evaluate("__t.tp.pose='ice';__t.frame(160)"); ck('buz ve tek ele dönüş', await g.evaluate('__t.st.ice>.9&&__t.st.two<.01'))

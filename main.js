@@ -2,7 +2,7 @@ import { createEngine } from './engine.js';
 import { SHAPES, byKey, drawHand } from './ui.js';
 import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
 import { createSound } from './sound.js';
-const VER = 'v114', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+const VER = 'v115', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
@@ -15,9 +15,9 @@ catch (e) { console.error(e); $('#go').hidden = true; msg('Bu cihaz 3B çizimi a
 const snd = createSound(), video = $('#cam');
 
 // ---- durum
-const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1, fire: 0 };
+const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1, fire: 0, m4: [0, 0, 0, 0] };
 // her el için ayrı kayıt; tek el varken o el hep 0 numaradadır
-const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, full: false, fistT: -9, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
+const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, full: false, fistT: -9, pin: false, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
 let h = [newHand(), newHand()], ansT = -1e9; // el ancak model 'yok' dediğinde yok sayılır; okumanın gecikmesi eli düşürmez
 const handHere = o => { const n = performance.now(); return o.had ? n - ansT < 1500 : n - o.seenT < 300; };
 let live = 'demo', gest = 'none', slow = 1, demoT = 0, iceT = 0, gustT = 0, seqT = -9, fistSeen = -9, drift = 0, driftT = 0, intentT = 0, gatherT = 9, driftG = '', jmode = 0, jcd = 0, stick = 0, fkey = '', fkT = 0, trA = 0, upT = 0, bmode = 0, bLost = 0, bReady = 0, calm = 0, bvel = [0, 0, 0], roll = 0;
@@ -54,6 +54,7 @@ function feed(o, d, now) {
   const g0 = o.goal.slice(); place(o.goal, W, Math.max(-lim, Math.min(lim, X)), Math.max(E.cam.floor + 1.0, Math.min(vh * .27, Y + .1)), Z * (1 - .5 * st.two));
   if (raw < 350) { const a = 1 - Math.exp(-dt / .045); for (let i = 0; i < 63; i++) { const v = (o.goal[i] - g0[i]) / dt; o.gv[i] += (Math.max(-14, Math.min(14, v)) - o.gv[i]) * a; } } else o.gv.fill(0); o.step += (dt - o.step) * .2;
   ext(o, W);
+  { const l = (i, j) => Math.hypot(W[i][0] - W[j][0], W[i][1] - W[j][1], W[i][2] - W[j][2]), q = l(4, 8) / (l(0, 9) + 1e-9), f = fingers(W); o.pin = q < (o.pin ? .65 : .50) && (f[2] > .45) + (f[3] > .45) + (f[4] > .45) > 1; } // iki elle ipek için tutam
   // Her okuma bir oydur. Hareket ancak yeterince uzun ve en az iki okuma boyunca net görülünce değişir; tek tük yanlış okuma sayacı silmez, azaltır.
   const g = classify(W), w = Math.min(.09, dt); for (const k in o.sc) if (k !== g) { o.sc[k] *= .45; if (o.sc[k] < .01) { delete o.sc[k]; delete o.rd[k]; } }
   o.sc[g] = Math.min(.8, (o.sc[g] || 0) + w); o.rd[g] = (o.rd[g] || 0) + 1; o.seenT = now; 
@@ -73,7 +74,8 @@ function setGest(o, g) {
   if (g === 'point') { for (let i = 0; i < 64; i++) st.trail.set(st.J.subarray(24, 27), i * 3); tv.fill(0); }
   if (p === 'pinch' && st.pw > .55) { st.pop = 1; st.pv = 1.6; snd.pop(); }
 }
-function burst(o, k) { drift = 1; driftT = 0; intentT = 0; gatherT = 0; driftG = 'open'; st.kick = .45 + .65 * k; st.kc = o.C.slice(); st.hold = 0; slow = .16; st.hot = 1; st.flash = .25 + k * .35; st.pv = 2.2 + 3.2 * k; st.shk = .05 + .07 * k; h[0].charge = h[1].charge = 0; h[0].full = h[1].full = false; snd.boom(.5 + .5 * k); discover('fist'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} }
+let sunC = [0, 0, 0];
+function burst(o, k) { drift = 1; driftT = 0; intentT = 0; gatherT = 0; driftG = 'open'; st.kick = .45 + .65 * k; st.kc = o.C.slice(); if (st.m4[3] > .4) { st.kc = sunC.slice(); st.kick *= 1.35; } mode = ''; st.hold = 0; slow = .16; st.hot = 1; st.flash = .25 + k * .35; st.pv = 2.2 + 3.2 * k; st.shk = .05 + .07 * k; h[0].charge = h[1].charge = 0; h[0].full = h[1].full = false; snd.boom(.5 + .5 * k); discover('fist'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} }
 
 const jv = (i, s = 0) => { i = (i + s * 21) * 3; return [st.J[i], st.J[i + 1], st.J[i + 2]]; };
 // kalan tek el 1 numaradaysa 0'a geçer
@@ -83,9 +85,22 @@ let jhit = null;
 // iki el. Gösterilen parmaklar arasında akış, açık avuçlarda sarmal zincir. Avuçlar yaklaştıkça zincir, mesafeye bağlı olarak
 // yavaş yavaş büyü halkalarına dönüşür; uzaklaşınca aynı yoldan geri döner. Halkalar tamken eller hızla ayrılırsa patlar.
 let gapV = 0, gapP = 0, full = 0;
+// iki elin özel biçimleri: kum saati (eller üst üste), güneş sistemi (iki avuç yukarı), ipek (iki elde tutam), güneş (iki yumruk)
+const M4 = ['glass', 'solar', 'silk', 'sun']; let mode = '', mCand = '', mT = 0, mA = 0;
+function pickMode(both, dt, us, e) {
+  let c = ''; const [a, b] = h;
+  if (both && !drift) {
+    if (live !== 'cam') c = tp.m || '';
+    else { const up = o => o.up > (mode === 'solar' ? .30 : .50) && o.up > Math.abs(o.face) * (mode === 'solar' ? .45 : .8), dx = Math.abs(st.C[0] - st.C2[0]), dy = Math.abs(st.C[1] - st.C2[1]);
+      c = a.gest === 'fist' && b.gest === 'fist' ? 'sun' : a.gest === 'fist' || b.gest === 'fist' ? '' : a.pin && b.pin ? 'silk' : up(a) && up(b) && dy < 1.2 * dx ? 'solar' : dy > (mode === 'glass' ? .8 : 1.5) * dx && dy > 1.5 * us ? 'glass' : ''; } }
+  mT = c === mCand ? mT + dt : 0; mCand = c; if (!both) mode = ''; else if (c !== mode && mT > (mode ? .28 : .16)) mode = c;
+  M4.forEach((k, i) => { const on = mode === k ? 1 : 0; st.m4[i] = e(st.m4[i], on, on ? 2.6 : 3.6); if (st.m4[i] < .004) st.m4[i] = 0; });
+  // elleri direksiyon gibi çevirmek zinciri ve halkaları döndürür
+  const an = Math.atan2(st.C2[1] - st.C[1], st.C2[0] - st.C[0]); let d = an - mA; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; mA = an; if (both && st.two > .9) st.spin += Math.max(-.25, Math.min(.25, d)) * 2.6;
+}
 function twoHands(both, gap, us, dt, e) {
   jcd -= dt; gapV = e(gapV, both && gapP ? (gap - gapP) / Math.max(dt, .004) / us : 0, 14); gapP = both ? gap : 0;
-  const far = Math.min(4.3 * us, E.cam.viewW * .60), near = Math.min(1.75 * us, far * .58), x = Math.max(0, Math.min(1, (far - gap) / (far - near))), aim = both && st.two > .6 && jcd < 0 && st.hold === 1 && st.dna > .5 ? x * x * (3 - 2 * x) : 0;
+  const far = Math.min(4.3 * us, E.cam.viewW * .60), near = Math.min(1.75 * us, far * .58), x = Math.max(0, Math.min(1, (far - gap) / (far - near))), aim = both && !mode && st.two > .6 && jcd < 0 && st.hold === 1 && st.dna > .5 ? x * x * (3 - 2 * x) : 0;
   st.join = e(st.join, aim, both ? 4.5 : 3); if (st.join < .003 && !aim) st.join = 0; jmode = st.join > .35 ? 1 : 0;
   st.jp = e(st.jp, st.join > .8 ? 1 : st.join * .55, st.join > .8 ? .9 : 2.2); full = st.join > .85 && st.jp > .7 ? .6 : Math.max(0, full - dt);
   if (both && full > 0 && gapV > 4.2 && (live !== 'cam' || h[0].had && h[1].had && performance.now() - pairT > 350)) { release(); full = 0; }
@@ -113,12 +128,12 @@ function step(rawDt) {
   } else {
     let pose = tp.pose, here = true;
     if (live === 'demo') { demoT += rawDt; const c = demoT % 27; here = TEST || c < 25.4; pose = tp.force || (c < 5 ? 'open' : c < 8 ? 'fist' : c < 11 ? 'open' : c < 16.5 ? 'duo' : c < 20.5 ? 'ball' : c < 24.5 ? 'thumb' : 'open'); }
-    const duo = pose === 'duo', tg = POSE[duo && tp.dp || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
+    const duo = pose === 'duo', md = duo && tp.m || '', tg = POSE[duo && (tp.dp || { sun: 'fist', silk: 'pinch', solar: 'ball' }[md]) || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
     const vw = E.cam.viewW, vh = E.cam.viewH, dx = live === 'demo' ? Math.sin(st.t * .5) * vw * .05 : tp.x * vw, dy = live === 'demo' ? vh * .015 : Math.max(E.cam.floor + 1.1, tp.y * vh);
-    const br = cp.map((v, i) => i < 5 ? v + Math.sin(st.t * 1.3 + i * .9) * .025 : v), P = buildPose(br), sp = Math.min(vw * .29, 1.75) * (live === 'demo' ? .86 + .14 * Math.sin(st.t * .9) : Math.max(.36, 1.12 - Math.abs(tp.x) * 2.6)), flip = pose === 'ice' ? 2.75 : 0; st.fl = e(st.fl || 0, flip, 5); st.rx = e(st.rx || 0, pose === 'ball' ? -1.12 : 0, 5); if (st.form > .9) { ext(h[0], P); h[1].ext = h[0].ext.slice(); }
-    place(h[0].goal, P, duo ? -sp : dx, dy - (pose === 'ball' ? vh * .05 : 0), 0, st.rx - .08 + Math.sin(st.t * .7) * .07, .16 + st.fl + Math.sin(st.t * .43) * .24 * (duo ? .4 : 1) + (duo ? .35 : dx * .12), .10 - dx * .10 + Math.sin(st.t * .6) * .05 - (duo ? .28 : 0));
-    place(h[1].goal, P.map(p => [-p[0], p[1], p[2]]), sp, dy + Math.sin(st.t * 1.1) * .05, 0, -.08 + Math.sin(st.t * .8) * .07, -.45 + Math.sin(st.t * .5) * .10, .20);
-    h[0].here = here; h[1].here = here && duo; h.forEach(o => setGest(o, !o.here ? 'none' : pose === 'duo' || pose === 'ice' || pose === 'ball' ? 'open' : pose)); iceWant = pose === 'ice';
+    const br = cp.map((v, i) => i < 5 ? v + Math.sin(st.t * 1.3 + i * .9) * .025 : v), P = buildPose(br), sp = Math.min(vw * .29, 1.75) * (live === 'demo' ? .86 + .14 * Math.sin(st.t * .9) : Math.max(.36, 1.12 - Math.abs(tp.x) * 2.6)), flip = pose === 'ice' ? 2.75 : 0; st.fl = e(st.fl || 0, flip, 5); st.rx = e(st.rx || 0, pose === 'ball' || md === 'solar' ? -1.12 : 0, 5); st.gx = e(st.gx || 0, md === 'glass' ? 1 : 0, 4); const gx = st.gx, gy = vh * .185 * gx; if (st.form > .9) { ext(h[0], P); h[1].ext = h[0].ext.slice(); }
+    place(h[0].goal, P, duo ? -sp * (1 - .72 * gx) : dx, dy - (pose === 'ball' ? vh * .05 : 0) + gy, 0, st.rx - .08 + Math.sin(st.t * .7) * .07, .16 + st.fl + Math.sin(st.t * .43) * .24 * (duo ? .4 : 1) + (duo ? .35 : dx * .12), .10 - dx * .10 + Math.sin(st.t * .6) * .05 - (duo ? .28 + .95 * gx : 0));
+    place(h[1].goal, P.map(p => [-p[0], p[1], p[2]]), sp * (1 - .72 * gx), dy + Math.sin(st.t * 1.1) * .05 - gy, 0, st.rx - .08 + Math.sin(st.t * .8) * .07, -.45 + Math.sin(st.t * .5) * .10, .20 + 1.0 * gx);
+    h[0].here = here; h[1].here = here && duo; h.forEach(o => setGest(o, !o.here ? 'none' : md === 'sun' ? 'fist' : pose === 'duo' || pose === 'ice' || pose === 'ball' ? 'open' : pose)); iceWant = pose === 'ice';
   }
   const both = h[0].here && h[1].here; if (both && st.two < .02 && h[0].form > .5) snd.rise(); st.two = e(st.two, both ? 1 : 0, both ? 2.4 : 3.6); if (!both && st.two < .004) st.two = 0;
   st.Q.set(st.J); st.Cq = st.C.slice(); st.C2q = st.C2.slice(); st.Eq.set(st.E);
@@ -145,7 +160,7 @@ function step(rawDt) {
   const hq = o => o.charge > .02 ? (o.ch ? .25 : 0) + o.charge * .85 : 0; st.heat = e(st.heat, hq(h[0]), 6); st.heat2 = e(st.heat2, hq(h[1]), 6);
   { const f = h.some(o => o.ch && o.charge >= 1); st.fire = e(st.fire, f ? 1 : 0, f ? 2.6 : 5); if (st.fire < .003) st.fire = 0; } // alev dilleri yalnız en sonda
   const gap = st.gap = Math.hypot(st.C2[0] - st.C[0], st.C2[1] - st.C[1], st.C2[2] - st.C[2]), us = st.S * .083;
-  twoHands(both, gap, us, rawDt, e);
+  pickMode(both, rawDt, us, e); if (both) sunC = st.C.map((v, i) => (v + st.C2[i]) / 2); twoHands(both, gap, us, rawDt, e);
   st.warm = e(st.warm, Math.max(charge, st.hot ? st.flash * 1.1 : 0), st.flash > .2 ? 9 : drift ? 3.6 : 2.0); st.flash *= Math.exp(-rawDt * 2.4);
   st.ice = e(st.ice, iceWant && st.form > .8 ? 1 - charge : 0, iceWant ? 2.6 : 3.4); if (iceWant && !st.iceOn && st.form > .8) snd.bell(); st.iceOn = iceWant;
   st.pw = e(st.pw, G === 'pinch' && one > .9 ? 1 : 0, G === 'pinch' ? 3 : 7); st.tor = e(st.tor, G === 'three' && one > .9 ? 1 : 0, G === 'three' ? 1.8 : 3); if (st.tor < .003) st.tor = 0; if (st.pw < .003) st.pw = 0;
@@ -183,10 +198,10 @@ function step(rawDt) {
   { const us = st.S * .083, F = G === 'two' ? [8, 12] : [8, 12, 16, 20], up = G === 'two' || st.inf > st.gal ? .62 : .42, t = [0, 1, 2].map(k => F.reduce((s, i) => s + st.J[i * 3 + k], 0) / F.length + (k === 1 ? up * us : 0)); t[1] = Math.min(t[1], E.cam.viewH * .5 - (G === 'two' ? .75 : 1.35) * us); /* ekrandan taşmasın */ if (st.gal + st.inf < .02) st.fc = t; else st.fc = st.fc.map((x, k) => e(x, t[k], 9));
     const g4 = G === 'four' && !both && !drift ? 1 : 0, g2 = G === 'two' && !both && !drift ? 1 : 0; st.gal = e(st.gal, g4, g4 ? 2.4 : 4); st.inf = e(st.inf, g2, g2 ? 2.8 : 4); if (st.gal < .003) st.gal = 0; if (st.inf < .003) st.inf = 0; }
   // hangi şekil ortada: en belirgin olan. Alttaki şeritte onun eli yanar.
-  const now = { open: st.ma * (bmode ? 0 : 1), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, shaka: st.sea, thumb: st.warp, pinch: st.pw, horns: st.field, ball: st.ball, ice: st.ice, duo: both ? st.two * st.dna * (1 - st.join) : 0, rings: both ? st.join : 0, fist: charging || drift ? 1 : 0 };
+  const now = { open: st.ma * (bmode ? 0 : 1), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, shaka: st.sea, thumb: st.warp, pinch: st.pw, horns: st.field, ball: st.ball, ice: st.ice, duo: both && !mode ? st.two * st.dna * (1 - st.join) : 0, rings: both && !mode ? st.join : 0, glass: both ? st.m4[0] : 0, solar: both ? st.m4[1] : 0, silk: both ? st.m4[2] : 0, sun: both ? st.m4[3] : 0, fist: charging && mode !== 'sun' || drift ? 1 : 0 };
   let top = 'none', tv0 = .55; for (const k in now) if (now[k] > tv0) { tv0 = now[k]; top = k; } if (!h[0].here && !drift) top = 'none'; onShape(top, tv0, rawDt);
   if (RM) { st.shake = 0; st.ab = 0; slow = 1; }
-  E.sim(st, Math.max(.001, Math.min(dt, .034))); st.kick = 0; st.pop = 0; st.gust = [0, 0, 0]; snd.tick(charging ? charge : charge * .5, { open: st.ma * (bmode ? 0 : 1), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, horns: st.field, pinch: st.pw, thumb: st.warp, shaka: st.sea, ball: st.ball, ice: st.ice, dna: both ? st.two * (1 - st.join) : 0, rings: st.join, drift: st.drift });
+  E.sim(st, Math.max(.001, Math.min(dt, .034))); st.kick = 0; st.pop = 0; st.gust = [0, 0, 0]; snd.tick(charging ? charge : charge * .5, { open: st.ma * (bmode ? 0 : 1), point: st.trailW, two: st.inf, three: st.tor, four: st.gal, horns: st.field, pinch: st.pw, thumb: st.warp, shaka: st.sea, ball: st.ball, ice: st.ice, glass: st.m4[0], solar: st.m4[1], silk: st.m4[2], dna: both && !mode ? st.two * (1 - st.join) : 0, rings: st.join, drift: st.drift });
 }
 
 // ---- kare hızı ve kalite
@@ -243,10 +258,10 @@ for (const s of SHAPES) { const b = document.createElement('button'), c = docume
 function mark(k) { for (const b of gs.children) { const on = b.dataset.g === k; b.classList.toggle('on', on); if (live === 'touch') b.setAttribute('aria-pressed', on); else b.removeAttribute('aria-pressed'); if (on) gs.scrollTo({ left: b.offsetLeft - gs.clientWidth / 2 + b.clientWidth / 2, behavior: RM ? 'auto' : 'smooth' }); } }
 // kamerasız kipte seçili şekil (sel) yalnız şeritten ya da rakamla değişir; yumruk bırakılınca el önce açılır ki patlasın, sonra seçili şekle döner
 let sel = 'open', selT = 0;
-const poseOf = k => k === 'rings' ? 'duo' : k;
-function squeeze() { clearTimeout(selT); tp.pose = 'fist'; }
-function letGo() { clearTimeout(selT); tp.pose = 'open'; if (sel === 'fist') { sel = 'open'; mark('open'); } if (sel !== 'open') selT = setTimeout(() => { if (live === 'touch') tp.pose = poseOf(sel); }, 900); }
-function pick(k) { clearTimeout(selT); sel = k; tp.pose = poseOf(k); tp.x = k === 'rings' ? .26 : 0; mark(k); }
+const poseOf = k => k === 'rings' || M4.includes(k) ? 'duo' : k;
+function squeeze() { clearTimeout(selT); tp.pose = sel === 'sun' ? 'duo' : 'fist'; }
+function letGo() { clearTimeout(selT); tp.pose = 'open'; if (sel === 'fist' || sel === 'sun') { sel = 'open'; mark('open'); } if (sel !== 'open') selT = setTimeout(() => { if (live === 'touch') tp.pose = poseOf(sel); }, 900); }
+function pick(k) { clearTimeout(selT); sel = k; tp.pose = poseOf(k); tp.m = M4.includes(k) ? k : ''; tp.x = k === 'rings' ? .26 : 0; mark(k); }
 // klavye: oklar eli taşır, boşluk yumruk yapar, rakamlar şekil seçer
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && live !== 'demo') { $('#bBack').onclick(); $('#goCam').focus(); return; } if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = 1; squeeze(); e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
 addEventListener('keyup', e => { if (e.key === ' ' && tp.bk) { letGo(); tp.bk = 0; } });
