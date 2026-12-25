@@ -2,7 +2,7 @@ import { createEngine } from './engine.js';
 import { SHAPES, byKey, drawHand } from './ui.js';
 import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
 import { createSound } from './sound.js';
-const VER = 'v113', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+const VER = 'v114', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
@@ -15,9 +15,9 @@ catch (e) { console.error(e); $('#go').hidden = true; msg('Bu cihaz 3B çizimi a
 const snd = createSound(), video = $('#cam');
 
 // ---- durum
-const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1 };
+const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1, fire: 0 };
 // her el için ayrı kayıt; tek el varken o el hep 0 numaradadır
-const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, fd: 0, full: false, fistT: -9, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
+const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, full: false, fistT: -9, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
 let h = [newHand(), newHand()], ansT = -1e9; // el ancak model 'yok' dediğinde yok sayılır; okumanın gecikmesi eli düşürmez
 const handHere = o => { const n = performance.now(); return o.had ? n - ansT < 1500 : n - o.seenT < 300; };
 let live = 'demo', gest = 'none', slow = 1, demoT = 0, iceT = 0, gustT = 0, seqT = -9, fistSeen = -9, drift = 0, driftT = 0, intentT = 0, gatherT = 9, driftG = '', jmode = 0, jcd = 0, stick = 0, fkey = '', fkT = 0, trA = 0, upT = 0, bmode = 0, bLost = 0, bReady = 0, calm = 0, bvel = [0, 0, 0], roll = 0;
@@ -30,7 +30,7 @@ function place(goal, J, cx, cy, cz, rx = 0, ry = 0, rz = 0) {
     goal[i * 3] = cx + x * S; goal[i * 3 + 1] = cy + y * S; goal[i * 3 + 2] = cz + z * S; }
 }
 // ---- kameradan gelen eller
-const NEED = { open: .10, fist: .13, point: .12, thumb: .26, pinch: .15, two: .17, three: .20, horns: .20, four: .20, shaka: .20, '': .5 };
+const NEED = { open: .10, fist: .13, point: .12, thumb: .26, pinch: .15, two: .17, three: .20, horns: .20, four: .20, shaka: .22, '': .5 };
 const PALM = [0, 5, 9, 13, 17];
 let n2 = 0, pairT = 0; const trk = createTracker(video, (d, now) => {
   if (!d) { status(); return; }
@@ -73,7 +73,7 @@ function setGest(o, g) {
   if (g === 'point') { for (let i = 0; i < 64; i++) st.trail.set(st.J.subarray(24, 27), i * 3); tv.fill(0); }
   if (p === 'pinch' && st.pw > .55) { st.pop = 1; st.pv = 1.6; snd.pop(); }
 }
-function burst(o, k) { drift = 1; driftT = 0; intentT = 0; gatherT = 0; driftG = 'open'; st.kick = .45 + .65 * k; st.kc = o.C.slice(); st.hold = 0; slow = .16; st.hot = 1; st.flash = .25 + k * .35; st.pv = 2.2 + 3.2 * k; st.shk = .05 + .07 * k; h[0].charge = h[1].charge = 0; h[0].full = h[1].full = false; h[0].fd = h[1].fd = 0; snd.boom(k); discover('fist'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} }
+function burst(o, k) { drift = 1; driftT = 0; intentT = 0; gatherT = 0; driftG = 'open'; st.kick = .45 + .65 * k; st.kc = o.C.slice(); st.hold = 0; slow = .16; st.hot = 1; st.flash = .25 + k * .35; st.pv = 2.2 + 3.2 * k; st.shk = .05 + .07 * k; h[0].charge = h[1].charge = 0; h[0].full = h[1].full = false; snd.boom(.5 + .5 * k); discover('fist'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} }
 
 const jv = (i, s = 0) => { i = (i + s * 21) * 3; return [st.J[i], st.J[i + 1], st.J[i + 2]]; };
 // kalan tek el 1 numaradaysa 0'a geçer
@@ -112,7 +112,7 @@ function step(rawDt) {
     const u = h[0]; upT = !both && u.here && u.gest !== 'fist' && u.up > (upT > .2 ? .30 : .52) && u.up > Math.abs(u.face) * (upT > .2 ? .45 : .8) ? upT + rawDt : 0;
   } else {
     let pose = tp.pose, here = true;
-    if (live === 'demo') { demoT += rawDt; const c = demoT % 27; here = TEST || c < 25.4; pose = tp.force || (c < 5 ? 'open' : c < 7.8 ? 'fist' : c < 11 ? 'open' : c < 16.5 ? 'duo' : c < 20.5 ? 'ball' : c < 24.5 ? 'thumb' : 'open'); }
+    if (live === 'demo') { demoT += rawDt; const c = demoT % 27; here = TEST || c < 25.4; pose = tp.force || (c < 5 ? 'open' : c < 8 ? 'fist' : c < 11 ? 'open' : c < 16.5 ? 'duo' : c < 20.5 ? 'ball' : c < 24.5 ? 'thumb' : 'open'); }
     const duo = pose === 'duo', tg = POSE[duo && tp.dp || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
     const vw = E.cam.viewW, vh = E.cam.viewH, dx = live === 'demo' ? Math.sin(st.t * .5) * vw * .05 : tp.x * vw, dy = live === 'demo' ? vh * .015 : Math.max(E.cam.floor + 1.1, tp.y * vh);
     const br = cp.map((v, i) => i < 5 ? v + Math.sin(st.t * 1.3 + i * .9) * .025 : v), P = buildPose(br), sp = Math.min(vw * .29, 1.75) * (live === 'demo' ? .86 + .14 * Math.sin(st.t * .9) : Math.max(.36, 1.12 - Math.abs(tp.x) * 2.6)), flip = pose === 'ice' ? 2.75 : 0; st.fl = e(st.fl || 0, flip, 5); st.rx = e(st.rx || 0, pose === 'ball' ? -1.12 : 0, 5); if (st.form > .9) { ext(h[0], P); h[1].ext = h[0].ext.slice(); }
@@ -132,11 +132,9 @@ function step(rawDt) {
     let ax = [0, 1, 2].map(a => J[27 + a] - J[a]); const al = Math.hypot(...ax) || 1; ax = ax.map(v => v / al); if (!s) for (let a = 0; a < 3; a++) st.axis[a] += ((a === 1 ? .55 : 0) + ax[a] * .6 - st.axis[a]) * (1 - Math.exp(-rawDt * 5));
     const dn = Math.max(.35, ax[1]), L = Math.max(.6, Math.min(2.5, (J[1] - E.cam.floor + .1) / dn)); st.E.set([J[0] - ax[0] * L, Math.max(E.cam.floor - .1, J[1] - ax[1] * L), J[2] - ax[2] * L * .6], s * 3); if (o.form < .02) st.Eq.set(st.E.subarray(s * 3, s * 3 + 3), s * 3);
     const f0 = o.form; o.form = Math.max(0, Math.min(1, o.form + (o.here ? rawDt / 1.25 : -rawDt / 1.0))); if (!s && f0 < .05 && o.form >= .05 && o.here) snd.rise();
-    // yumruk ancak sıkı tutulunca ısınmaya başlar; anlık kapanma ya da yanlış okuma el rengini hiç değiştirmez.
-    // Patlama yalnız el tam alev aldıktan sonra açılınca olur. Erken açılırsa el sessizce soğur.
-    const fi = o.gest === 'fist' && o.here && o.form > .8 && !drift && !jmode; o.fd = fi ? Math.min(.5, o.fd + rawDt) : Math.max(0, o.fd - rawDt * 2); o.ch = fi && o.fd > .3;
-    o.charge = Math.max(0, Math.min(1, o.charge + (o.ch ? rawDt / 1.5 : fi ? 0 : -rawDt * (o.full ? .55 : 1.5)))); if (o.charge >= 1 && !o.full) { o.full = true; snd.ignite(); } if (o.charge < .5) o.full = false;
-    if (o.full && o.gest === 'open' && st.t - o.fistT < .8 && !bmode && !jmode) burst(o, 1);
+    // yumruk kızarır, kor olur, en son alev alır. Patlama yalnız tam kızardıktan sonra açılınca olur; erken açılırsa el soğur
+    o.ch = o.gest === 'fist' && o.here && o.form > .8 && !drift && !jmode; o.charge = Math.max(0, Math.min(1, o.charge + (o.ch ? rawDt / 2.1 : -rawDt * .55))); if (o.charge >= 1) o.full = true; else if (o.charge < .5) o.full = false;
+    if (o.gest === 'open' && st.t - o.fistT < .8 && o.full && !bmode && !jmode) burst(o, o.charge);
   });
   st.form = h[0].form; st.form2 = h[1].form; const charge = Math.max(h[0].charge, h[1].charge), charging = h[0].ch || h[1].ch, one = 1 - st.two, G = both || bmode || iceWant && gest !== 'fist' ? 'open' : gest; if (gest === 'fist') fistSeen = st.t;
   // patlamadan sonra parçacıklar uzayda süzülür. Yeni bir hareketten emin olununca 1,02 saniyede, akarak toplanır.
@@ -144,11 +142,12 @@ function step(rawDt) {
   else if (gatherT < 1.02) { gatherT += rawDt; const x = Math.min(1, gatherT / 1.02); st.hold = 1 - (1 - x) * (1 - x); } // ilk karede belli olur, toplam 1,02 sn
   else st.hold = 1;
   st.drift = e(st.drift, drift ? 1 : 0, drift ? 3 : 9);
-  const hq = o => 1.12 * Math.pow(o.charge, 1.5); /* kızıllık sıfırdan, yavaş başlar */ st.heat = e(st.heat, hq(h[0]), 6); st.heat2 = e(st.heat2, hq(h[1]), 6);
+  const hq = o => o.charge > .02 ? (o.ch ? .25 : 0) + o.charge * .85 : 0; st.heat = e(st.heat, hq(h[0]), 6); st.heat2 = e(st.heat2, hq(h[1]), 6);
+  { const f = h.some(o => o.ch && o.charge >= 1); st.fire = e(st.fire, f ? 1 : 0, f ? 2.6 : 5); if (st.fire < .003) st.fire = 0; } // alev dilleri yalnız en sonda
   const gap = st.gap = Math.hypot(st.C2[0] - st.C[0], st.C2[1] - st.C[1], st.C2[2] - st.C[2]), us = st.S * .083;
   twoHands(both, gap, us, rawDt, e);
-  st.warm = e(st.warm, Math.max(Math.pow(charge, 1.6), st.hot ? st.flash * 1.1 : 0), st.flash > .2 ? 9 : drift ? 3.6 : 2.0); st.flash *= Math.exp(-rawDt * 2.4);
-  st.ice = e(st.ice, iceWant && st.form > .8 ? 1 - charge : 0, iceWant ? 2.6 : 3.4); 
+  st.warm = e(st.warm, Math.max(charge, st.hot ? st.flash * 1.1 : 0), st.flash > .2 ? 9 : drift ? 3.6 : 2.0); st.flash *= Math.exp(-rawDt * 2.4);
+  st.ice = e(st.ice, iceWant && st.form > .8 ? 1 - charge : 0, iceWant ? 2.6 : 3.4); if (iceWant && !st.iceOn && st.form > .8) snd.bell(); st.iceOn = iceWant;
   st.pw = e(st.pw, G === 'pinch' && one > .9 ? 1 : 0, G === 'pinch' ? 3 : 7); st.tor = e(st.tor, G === 'three' && one > .9 ? 1 : 0, G === 'three' ? 1.8 : 3); if (st.tor < .003) st.tor = 0; if (st.pw < .003) st.pw = 0;
   st.tight = e(st.tight, h[0].ch ? 1 - .34 * h[0].charge : 1, 4); st.field = e(st.field, G === 'horns' ? 1 : 0, G === 'horns' ? 1.5 : 4); st.trailW = e(st.trailW, G === 'point' ? 1 : 0, 4);
   st.spin += dt * (1.15 - st.ma * .35 + charge * 3.4 + st.field + st.tor * 1.3 + st.join * st.jp * .7 + st.ma * st.rv * .5 + Math.min(st.speed, 6) * .16);
@@ -160,7 +159,7 @@ function step(rawDt) {
   const av = (a, b) => [0, 1, 2].map(k => st.J[b * 3 + k] - st.J[a * 3 + k]), p5 = av(0, 5), p17 = av(0, 17); let pn = [p5[1] * p17[2] - p5[2] * p17[1], p5[2] * p17[0] - p5[0] * p17[2], p5[0] * p17[1] - p5[1] * p17[0]]; const pl = (Math.hypot(...pn) || 1) * (pn[2] < 0 ? -1 : 1); for (let k = 0; k < 3; k++) st.pn[k] += (pn[k] / pl - st.pn[k]) * (1 - Math.exp(-rawDt * 6));
   st.ma = e(st.ma, G === 'open' && !both && !bmode && !iceWant ? 1 : 0, 3.2); if (st.ma < .003) st.ma = 0;
   const wp = G === 'thumb' && !both && st.form > .9 && !drift; st.warp = e(st.warp, wp ? 1 : 0, wp ? 1.7 : 2.6); if (st.warp < .003) st.warp = 0; st.shake += st.warp * .004;
-  // dev dalga: elin üstüne kıvrılır; el hangi yana eğilirse o yana devrilir, el yükseldikçe kabarır
+  // dev dalga: elin üstüne kıvrılır; el hangi yana eğilirse o yana devrilir
   { const on = G === 'shaka' && !both && !drift ? 1 : 0, x = st.J[27] - st.J[0], l = Math.hypot(x, st.J[28] - st.J[1]) || 1; if (Math.abs(x / l) > .22) st.sdir = Math.sign(x); if (!on && st.sea < .02) st.sw = st.sdir; st.sw = e(st.sw, st.sdir, 2.6); st.sea = e(st.sea, on, on ? 1.9 : 3.2); if (st.sea < .003) st.sea = 0; }
   st.bq = st.bp.slice(); st.hit = jhit || [0, 0, 0, 0]; jhit = null; st.rel = e(st.rel, 1, st.hot ? 1.5 : .8); 
   // gezegen: avuç yukarı bakarken üstünde doğar, eli yumuşak bir yayla izler. Elin hareketi onu eğer ve hızlandırır; avuç dönünce parçalar ele döner.
@@ -170,7 +169,7 @@ function step(rawDt) {
     if (bmode || st.ball > 0) { const tgt = [st.C[0], st.C[1] + .62 * s + st.br * 1.55, st.C[2] + .1 * s], n = Math.max(1, Math.ceil(rawDt / .012)), d = rawDt / n; if (st.ball < .05) st.bp = tgt.slice();
       for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { bvel[k] += ((tgt[k] - st.bp[k]) * 95 - bvel[k] * 17) * d; st.bp[k] += bvel[k] * d; } if (st.ball < .05) st.bq = st.bp.slice();
       st.br = e(st.br, (bmode ? .50 : .22) * s, bmode ? 2.4 : 5); st.pr[0] += rawDt * (.55 + Math.min(4, Math.hypot(bvel[0], bvel[2]) * .8)); st.pr[1] = e(st.pr[1], Math.max(-.6, Math.min(.6, bvel[1] * .10)), 3); st.pr[2] = e(st.pr[2], Math.max(-.7, Math.min(.7, -bvel[0] * .12)), 3);
-      if (bmode && !bReady && st.ball > .85) bReady = 1; }
+      if (bmode && !bReady && st.ball > .85) { bReady = 1; snd.bell(); } }
     st.ball = e(st.ball, bmode ? 1 : 0, bmode ? 3.2 : 4); if (!bmode && st.ball < .01) st.ball = 0; }
   // savurma: el hızla geçince parçacıklar o yöne dalga gibi savrulur
   gustT -= rawDt; const v = h[0].vel, vl = Math.hypot(...v); if (vl > 7.5 && gustT < 0 && st.form > .95 && st.hold === 1 && st.pw < .2 && !bmode && st.warp < .1 && st.ball < .05) { const k = Math.min(vl, 14) * .85 / vl; st.gust = v.map(x => x * k); gustT = .8; done.add('gust'); st.pv = Math.max(st.pv, .8); }
@@ -263,7 +262,7 @@ async function goCam() {
   $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; $('#introE').hidden = true;
   enter('cam'); trk.start(); status();
 }
-function enter(m) { live = m; mark('none'); document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); lostT = 0; waitT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, el alev alınca bırak.', 5000); } }
+function enter(m) { live = m; mark('none'); document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); lostT = 0; waitT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, kızarıp alev alsın. Bırak, patlasın.', 5000); } }
 $('#goCam').onclick = goCam; const camReset = () => { camN++; $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; };
 $('#goTouch').onclick = () => { camReset(); camOff(); snd.start(); enter('touch'); };
 $('#bSnd').onclick = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); };

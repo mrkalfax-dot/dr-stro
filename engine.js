@@ -13,7 +13,7 @@ export function createEngine(canvas, opt) {
       if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { const m = gl.getShaderInfoLog(o); errs.push(m); throw new Error('gölgelendirici: ' + m); }
       gl.attachShader(p, o);
     }
-    if (tf) gl.transformFeedbackVaryings(p, tf, gl.SEPARATE_ATTRIBS);
+    if (tf) { ['aP', 'aV', 'aN', 'aS', 'aH'].forEach((k, i) => gl.bindAttribLocation(p, i, k)); gl.transformFeedbackVaryings(p, tf, gl.SEPARATE_ATTRIBS); }
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('bağlama: ' + gl.getProgramInfoLog(p));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -22,6 +22,10 @@ export function createEngine(canvas, opt) {
   }
   const P = { sim: prog(SH.SIM, SH.NOP, ['oP', 'oV', 'oN']), shard: prog(SH.SHARD_V, SH.SHARD_F), deb: prog(SH.DEB_V, SH.DEB_F), bg: prog(SH.FS_V, SH.BG_F),
     down: prog(SH.FS_V, SH.DOWN_F), dof: prog(SH.FS_V, SH.DOF_F), post: prog(SH.FS_V, SH.POST_F), bright: prog(SH.FS_V, SH.BRIGHT_F), blur: prog(SH.FS_V, SH.BLUR_F), out: prog(SH.FS_V, SH.OUT_F) };
+
+  // dalga ve alevin programı açılıştan sonra kurulur; hazır olana dek ana program çalışır, o da kurulamazsa oyun sürer
+  const more = () => { try { P.simX = prog(SH.SIMX(), SH.NOP, ['oP', 'oV', 'oN']); } catch (e) { console.error(e); } };
+  if (opt.keep) more(); else setTimeout(more, 500);
 
   // ---- parçacıklar
   const N = opt.count; let drawN = N;
@@ -111,8 +115,8 @@ export function createEngine(canvas, opt) {
   const f3 = (l, v) => l && gl.uniform3f(l, v[0], v[1], v[2]), f1 = (l, v) => l && gl.uniform1f(l, v);
   const EJ = new Float32Array(126);
   function sim(s, dt) {
-    const p = P.sim, u = p.u; gl.useProgram(p.p);
-    gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); gl.uniform3fv(u.uE, s.E); gl.uniform3fv(u.uEq, s.Eq); f3(u.uC2, s.C2); f3(u.uC2q, s.C2q); f3(u.uPp, s.pp); f3(u.uGust, s.gust); f3(u.uKc, s.kc); f1(u.uTwo, s.two); f1(u.uForm2, s.form2); f1(u.uHeat2, s.heat2); f1(u.uPw, s.pw); f1(u.uTor, s.tor); gl.uniform2f(u.uSea, s.sea, s.sw); f1(u.uIce, s.ice); f1(u.uPop, s.pop); f3(u.uBp, s.bp); f3(u.uBq, s.bq); gl.uniform4fv(u.uHit, s.hit); gl.uniform4fv(u.uJT, s.jt); gl.uniform4fv(u.uJD, s.jd); f1(u.uTf, s.tf); f1(u.uBall, s.ball); f3(u.uPr, s.pr); f3(u.uFc, s.fc); f1(u.uGal, s.gal); f1(u.uInf, s.inf); f1(u.uMor, s.mor); f1(u.uBr, s.br); f1(u.uRel, s.rel); f1(u.uMa, s.ma); f1(u.uWarp, s.warp); f1(u.uDrift, s.drift); f1(u.uDna, s.dna); f1(u.uJoin, s.join); f1(u.uJp, s.jp); f1(u.uCz, cam.dist); f1(u.uHot, s.hot); f3(u.uPn, s.pn); gl.uniform3fv(u.uFa, s.fa); gl.uniform3fv(u.uFb, s.fb); gl.uniform1i(u.uFn, s.fn); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
+    const x = P.simX && (s.sea > 0 || s.fire > 0), p = x ? P.simX : P.sim, u = p.u; gl.useProgram(p.p); if (x) { gl.uniform2f(u.uSea, s.sea, s.sw); f1(u.uFire, s.fire); }
+    gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); gl.uniform3fv(u.uE, s.E); gl.uniform3fv(u.uEq, s.Eq); f3(u.uC2, s.C2); f3(u.uC2q, s.C2q); f3(u.uPp, s.pp); f3(u.uGust, s.gust); f3(u.uKc, s.kc); f1(u.uTwo, s.two); f1(u.uForm2, s.form2); f1(u.uHeat2, s.heat2); f1(u.uPw, s.pw); f1(u.uTor, s.tor); f1(u.uIce, s.ice); f1(u.uPop, s.pop); f3(u.uBp, s.bp); f3(u.uBq, s.bq); gl.uniform4fv(u.uHit, s.hit); gl.uniform4fv(u.uJT, s.jt); gl.uniform4fv(u.uJD, s.jd); f1(u.uTf, s.tf); f1(u.uBall, s.ball); f3(u.uPr, s.pr); f3(u.uFc, s.fc); f1(u.uGal, s.gal); f1(u.uInf, s.inf); f1(u.uMor, s.mor); f1(u.uBr, s.br); f1(u.uRel, s.rel); f1(u.uMa, s.ma); f1(u.uWarp, s.warp); f1(u.uDrift, s.drift); f1(u.uDna, s.dna); f1(u.uJoin, s.join); f1(u.uJp, s.jp); f1(u.uCz, cam.dist); f1(u.uHot, s.hot); f3(u.uPn, s.pn); gl.uniform3fv(u.uFa, s.fa); gl.uniform3fv(u.uFb, s.fb); gl.uniform1i(u.uFn, s.fn); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
     f1(u.uS, s.S); f1(u.uT, s.t); f1(u.uDt, dt); f1(u.uForm, s.form); f1(u.uHeat, s.heat); f1(u.uKick, s.kick); f1(u.uHold, s.hold); f1(u.uField, s.field); f1(u.uTrailW, s.trailW); f1(u.uFloor, cam.floor); f1(u.uSpin, s.spin); f1(u.uSpeed, s.speed); f1(u.uTight, s.tight); f1(u.uWide, Math.max(cam.viewW, 4));
     const d = sets[1 - cur]; gl.bindVertexArray(sets[cur].sim); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, d.tf);
     gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, drawN); gl.endTransformFeedback();

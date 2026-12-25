@@ -29,7 +29,7 @@ async def m():
     for _ in range(3):f.append(await g.evaluate("document.activeElement.id"));await g.keyboard.press('Tab')
     ck('klavye sırası giriş',f==['goCam','goTouch','bSnd'],f)
     await g.click('#goTouch');await g.evaluate("document.activeElement.blur();__t.frame(80)");await g.keyboard.press('4');await g.evaluate("__t.frame(150)");ck('rakamla şekil',await g.evaluate("__t.shape==='four'"))
-    await g.keyboard.down(' ');await g.evaluate("__t.frame(120)");await g.keyboard.up(' ');await g.evaluate("__t.frame(5)");ck('boşlukla patlama',await g.evaluate('__t.st.drift>.05||__t.st.kick>0||__t.st.hold===0'));await g.evaluate("__t.frame(260)")
+    await g.keyboard.down(' ');await g.evaluate("__t.frame(150)");await g.keyboard.up(' ');await g.evaluate("__t.frame(5)");ck('boşlukla patlama',await g.evaluate('__t.st.drift>.05||__t.st.kick>0||__t.st.hold===0'));await g.evaluate("__t.frame(260)")
     for k in ['open','two','ball','point','three','thumb','shaka','duo','rings','pinch','horns','ice']:
       await g.evaluate(f"document.querySelector('#gs [data-g={k}]').click();__t.frame(230)");ck('şekil ve şerit: '+k,await g.evaluate("[__t.shape,document.querySelector('#gs .on')?.dataset.g].join()")==f'{k},{k}')
     await g.context.close()
