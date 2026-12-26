@@ -1,18 +1,20 @@
-import { createEngine } from './engine.js';
-import { SHAPES, byKey, drawHand } from './ui.js';
-import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js';
-import { createSound } from './sound.js';
-const VER = 'v116', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+import { createEngine } from './engine.js?v=117';
+import { SHAPES, byKey, drawHand } from './ui.js?v=117';
+import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js?v=117';
+import { createSound } from './sound.js?v=117';
+const VER = 'v117', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
 // ---- kalite: cihaz yetişmiyorsa sessizce bir basamak iner ve onu hatırlar
 const LAD = [[1.5, 1], [1.5, .82], [1.25, .82], [1.25, .66], [1.0, .66], [.85, .5], [.7, .38]];
-let lv = 0; try { lv = Math.min(LAD.length - 1, +(localStorage.getItem('trz-lv2') || 0) || 0); } catch (e) {}
+let lv = 0; try { lv = Math.max(0, Math.min(LAD.length - 1, parseInt(localStorage.getItem('trz-lv2'), 10) || 0)); } catch (e) {}
 const resOf = l => Math.min(dpr, 2) * LAD[l][0] / 1.5 * (dpr < 1.5 ? 1 : .75);
-let E; try { E = createEngine($('#gl'), { count: qs.has('n') ? +qs.get('n') : mobile ? 54000 : 100000, size: mobile ? .0166 : .0142, scale: qs.has('s') ? +qs.get('s') : resOf(lv), keep: TEST }); if (lv && !TEST) E.setCount(E.max * LAD[lv][1]); }
+// adresteki deneme ayarları bozuk yazılsa da oyun açılır
+const num = (k, lo, hi, d) => { const v = parseFloat(qs.get(k)); return v >= lo && v <= hi ? v : d; };
+let E; try { E = createEngine($('#gl'), { count: Math.round(num('n', 500, 400000, mobile ? 54000 : 100000)), size: mobile ? .0166 : .0142, scale: num('s', .02, 4, resOf(lv)), keep: TEST }); if (lv && !TEST) E.setCount(E.max * LAD[lv][1]); }
 catch (e) { console.error(e); $('#go').hidden = true; msg('Bu cihaz 3B çizimi açamadı: ' + String(e.message || e).slice(0, 90)); throw e; }
-const snd = createSound(), video = $('#cam');
+const snd = createSound(), store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }, video = $('#cam');
 
 // ---- durum
 const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1, fire: 0, rage: 0, rph: 0, m4: [0, 0, 0, 0] };
@@ -90,7 +92,7 @@ const M4 = ['glass', 'solar', 'bird', 'sun']; let mode = '', mCand = '', mT = 0,
 function pickMode(both, dt, us, e) {
   let c = ''; const [a, b] = h;
   if (both && !drift) {
-    if (live !== 'cam') c = tp.m || '';
+    if (live !== 'cam') c = live === 'touch' && tp.m || '';
     else { const up = o => o.up > (mode === 'solar' ? .30 : .50) && o.up > Math.abs(o.face) * (mode === 'solar' ? .45 : .8), dx = Math.abs(st.C[0] - st.C2[0]), dy = Math.abs(st.C[1] - st.C2[1]);
       c = a.gest === 'fist' && b.gest === 'fist' ? 'sun' : a.gest === 'fist' || b.gest === 'fist' ? '' : a.pin && b.pin ? 'bird' : up(a) && up(b) && dy < 1.2 * dx ? 'solar' : dy > (mode === 'glass' ? .8 : 1.5) * dx && dy > 1.5 * us ? 'glass' : ''; } }
   mT = c === mCand ? mT + dt : 0; mCand = c; if (!both) mode = ''; else if (c !== mode && mT > (mode ? .28 : .16)) mode = c;
@@ -129,9 +131,9 @@ function step(rawDt) {
   } else {
     let pose = tp.pose, here = true;
     if (live === 'demo') { demoT += rawDt; const c = demoT % 27; here = TEST || c < 25.4; pose = tp.force || (c < 5 ? 'open' : c < 8 ? 'fist' : c < 11 ? 'open' : c < 16.5 ? 'duo' : c < 20.5 ? 'ball' : c < 24.5 ? 'thumb' : 'open'); }
-    const duo = pose === 'duo', md = duo && tp.m || '', tg = POSE[duo && (tp.dp || { sun: 'fist', bird: 'pinch', solar: 'ball' }[md]) || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
+    const duo = pose === 'duo', md = live === 'touch' && duo && tp.m || '', tg = POSE[duo && (tp.dp || { sun: 'fist', bird: 'pinch', solar: 'ball' }[md]) || pose]; upT = pose === 'ball' ? upT + rawDt : 0; for (let i = 0; i < 6; i++) cp[i] += (tg[i] - cp[i]) * (1 - Math.exp(-rawDt * 13));
     const vw = E.cam.viewW, vh = E.cam.viewH, dx = live === 'demo' ? Math.sin(st.t * .5) * vw * .05 : tp.x * vw, dy = live === 'demo' ? vh * .015 : Math.max(E.cam.floor + 1.1, tp.y * vh);
-    const br = cp.map((v, i) => i < 5 ? v + Math.sin(st.t * 1.3 + i * .9) * .025 : v), P = buildPose(br), sp = Math.min(vw * .29, 1.75) * (live === 'demo' ? .86 + .14 * Math.sin(st.t * .9) : Math.max(.36, 1.12 - Math.abs(tp.x) * 2.6)), flip = pose === 'ice' ? 2.75 : 0; st.fl = e(st.fl || 0, flip, 5); st.rx = e(st.rx || 0, pose === 'ball' || md === 'solar' ? -1.12 : 0, 5); st.gx = e(st.gx || 0, md === 'glass' ? 1 : 0, 4); const gx = st.gx, gy = vh * .185 * gx; if (st.form > .9) { ext(h[0], P); h[1].ext = h[0].ext.slice(); }
+    const br = cp.map((v, i) => i < 5 ? v + Math.sin(st.t * 1.3 + i * .9) * .025 : v), P = buildPose(br), sp = Math.min(vw * .29, 1.75) * (live === 'demo' ? .74 + .26 * Math.cos(Math.max(0, demoT % 27 - 12.2) * 1.5) : Math.max(.36, 1.12 - Math.abs(tp.x) * 2.6)), flip = pose === 'ice' ? 2.75 : 0; st.fl = e(st.fl || 0, flip, 5); st.rx = e(st.rx || 0, pose === 'ball' || md === 'solar' ? -1.12 : 0, 5); st.gx = e(st.gx || 0, md === 'glass' ? 1 : 0, 4); const gx = st.gx, gy = vh * .185 * gx; if (st.form > .9) { ext(h[0], P); h[1].ext = h[0].ext.slice(); }
     place(h[0].goal, P, duo ? -sp * (1 - .72 * gx) : dx, dy - (pose === 'ball' ? vh * .05 : 0) + gy, 0, st.rx - .08 + Math.sin(st.t * .7) * .07, .16 + st.fl + Math.sin(st.t * .43) * .24 * (duo ? .4 : 1) + (duo ? .35 : dx * .12), .10 - dx * .10 + Math.sin(st.t * .6) * .05 - (duo ? .28 + .95 * gx : 0));
     place(h[1].goal, P.map(p => [-p[0], p[1], p[2]]), sp * (1 - .72 * gx), dy + Math.sin(st.t * 1.1) * .05 - gy, 0, st.rx - .08 + Math.sin(st.t * .8) * .07, -.45 + Math.sin(st.t * .5) * .10, .20 + 1.0 * gx);
     h[0].here = here; h[1].here = here && duo; h.forEach(o => setGest(o, !o.here ? 'none' : md === 'sun' ? 'fist' : pose === 'duo' || pose === 'ice' || pose === 'ball' ? 'open' : pose)); iceWant = pose === 'ice';
@@ -159,7 +161,7 @@ function step(rawDt) {
   else st.hold = 1;
   st.drift = e(st.drift, drift ? 1 : 0, drift ? 3 : 9);
   const hq = o => o.charge > .02 ? (o.ch ? .25 : 0) + o.charge * .85 : 0; st.heat = e(st.heat, hq(h[0]), 6); st.heat2 = e(st.heat2, hq(h[1]), 6);
-  { const f = h.some(o => o.ch && o.charge >= 1); st.rage = f && st.fire > .6 ? Math.min(1, st.rage + rawDt / 4) : Math.max(0, st.rage - rawDt * (h.some(o => o.full) ? .5 : drift ? .35 : 2.5)); st.rph += rawDt * (5 + 15 * st.rage); /* son kademe: yumruk tutuldukça alev beyaza, sonra maviye döner, ortam kararıp titrer */ st.fire = e(st.fire, f ? 1 : 0, f ? 2.6 : 5); if (st.fire < .003) st.fire = 0; } // alev dilleri yalnız en sonda
+  { const f = h.some(o => o.ch && o.charge >= 1); st.rage = f && st.fire > .6 ? Math.min(1, st.rage + rawDt / 4) : Math.max(0, st.rage - rawDt * (h.some(o => o.full) ? .5 : drift ? .35 : 2.5)); st.rph += RM ? 0 : rawDt * (5 + 12 * st.rage); /* son kademe: yumruk tutuldukça alev beyaza, sonra maviye döner, ortam kararıp titrer. Parlama saniyede üçten az atar: ışığa duyarlı gözler için sınır */ st.fire = e(st.fire, f ? 1 : 0, f ? 2.6 : 5); if (st.fire < .003) st.fire = 0; } // alev dilleri yalnız en sonda
   const gap = st.gap = Math.hypot(st.C2[0] - st.C[0], st.C2[1] - st.C[1], st.C2[2] - st.C[2]), us = st.S * .083;
   pickMode(both, rawDt, us, e); if (both) sunC = st.C.map((v, i) => (v + st.C2[i]) / 2); twoHands(both, gap, us, rawDt, e);
   st.warm = e(st.warm, Math.max(charge, st.hot ? st.flash * 1.1 : 0), st.flash > .2 ? 9 : drift ? 3.6 : 2.0); st.flash *= Math.exp(-rawDt * 2.4);
@@ -243,26 +245,28 @@ function discover(k) { if (want === k && !okT) okT = .6; }
 // hareketin gösterimi yalnız oyuncu şeritte bir ele dokununca çıkar, kendiliğinden hiçbir şey önerilmez
 function ask(k) { want = k; wantT = 0; okT = 0; $('#hintT').textContent = k ? byKey[k].el : ''; hint.classList.toggle('on', !!k); }
 let uiL = 0, waitT = 0;
-function ui(t) { const dt = Math.min(.2, (t - uiL) / 1000); uiL = t; if (live === 'demo') return;
-  if (live !== 'cam') return;
+function ui(t) { const dt = Math.min(.2, (t - uiL) / 1000); uiL = t; if (live !== 'cam') return;
   const a = h[0], seen = a.here && a.raw; lostT = seen ? 0 : lostT + dt; let b = '';
   if (trk.isReady()) { if (!seen) b = lostT > 9 ? 'Elini göremiyorum. Işığa dön, avucunu aç.' : lostT > 1.2 ? 'Elini kameraya göster' : ''; else if (a.ap > .66) b = 'Elini biraz uzaklaştır'; else if (a.ap < .09 && a.gest !== 'fist') b = 'Elini biraz yaklaştır'; else if (a.edge > 3 && !h[1].here) b = 'Elini ortaya getir'; }
-  else { waitT += dt; b = trk.state === 'hata' ? '' : waitT > 8 ? 'El okuma iniyor. Bu yalnız ilk açılışta olur.' : 'El okuma hazırlanıyor'; }
+  else { waitT += dt; b = trk.state === 'hata' ? 'El okuma açılamadı. Geri dönüp yeniden dene ya da dokunarak oyna.' : waitT > 8 ? 'El okuma iniyor. Bu yalnız ilk açılışta olur.' : 'El okuma hazırlanıyor'; }
   durT = b && b === dur ? durT + dt : 0; dur = b; const s = $('#say'); if (b && (durT > .8 || !trk.isReady() || !seen)) { if (s.textContent !== b) s.textContent = b; s.classList.add('on'); } else if (!b) s.classList.remove('on');
   if (okT > 0) { okT -= dt; if (okT <= 0) ask(null); } else if (want) { wantT += dt; if (wantT > 6) ask(null); }
   hint.classList.toggle('hid', !!b && !seen); if (want && hint.classList.contains('on')) drawHand(hc, want, okT ? null : wantT);
 }
-function status() { if (live === 'cam' && trk.state === 'hata') msg('El okuma açılamadı. Geri dönüp dokunarak oynayabilirsin. (' + trk.err.slice(0, 60) + ')', 9000); }
+function status() { if (live === 'cam' && trk.state === 'hata') msg('Neden: ' + (trk.err || 'bilinmiyor').slice(0, 60), 6000); }
 // ---- alttaki şerit: her hareketin eli. Kamerada yapılan hareket yanar, dokunulan nasıl yapıldığını gösterir; kamerasız kipte dokunulan seçilir.
 const gs = $('#gs');
-for (const s of SHAPES) { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.dataset.g = s.k; b.setAttribute('aria-label', s.el); c.width = c.height = 144; b.append(c); gs.append(b); drawHand(c, s.k, null); b.onclick = () => live === 'touch' ? pick(s.k) : ask(want === s.k ? null : s.k); }
-function mark(k) { for (const b of gs.children) { const on = b.dataset.g === k; b.classList.toggle('on', on); if (live === 'touch') b.setAttribute('aria-pressed', on); else b.removeAttribute('aria-pressed'); if (on) gs.scrollTo({ left: b.offsetLeft - gs.clientWidth / 2 + b.clientWidth / 2, behavior: RM ? 'auto' : 'smooth' }); } }
+for (const s of SHAPES) { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.dataset.g = s.k; b.setAttribute('aria-label', s.el); c.width = c.height = 184; b.append(c); gs.append(b); drawHand(c, s.k, null); b.onclick = () => live === 'touch' ? pick(s.k) : ask(want === s.k ? null : s.k); }
+// oyuncu şeridi kaydırırken ya da bir ele uzanırken şerit elinin altından kaçmasın
+let gsT = -1e9; const held = () => { gsT = performance.now(); }; gs.addEventListener('pointerdown', held); gs.addEventListener('touchmove', held, { passive: true });
+gs.addEventListener('wheel', e => { held(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { gs.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1); e.preventDefault(); } }, { passive: false }); // farenin tekerleği şeridi yana kaydırır
+function mark(k) { for (const b of gs.children) { const on = b.dataset.g === k; b.classList.toggle('on', on); if (live === 'touch') b.setAttribute('aria-pressed', on); else b.removeAttribute('aria-pressed'); if (on && (live !== 'cam' || performance.now() - gsT > 3000)) gs.scrollTo({ left: b.offsetLeft - gs.clientWidth / 2 + b.clientWidth / 2, behavior: RM ? 'auto' : 'smooth' }); } }
 // kamerasız kipte seçili şekil (sel) yalnız şeritten ya da rakamla değişir; yumruk bırakılınca el önce açılır ki patlasın, sonra seçili şekle döner
 let sel = 'open', selT = 0;
 const poseOf = k => k === 'rings' || M4.includes(k) ? 'duo' : k;
 function squeeze() { clearTimeout(selT); tp.pose = sel === 'sun' ? 'duo' : 'fist'; }
 function letGo() { clearTimeout(selT); tp.pose = 'open'; if (sel === 'fist' || sel === 'sun') { sel = 'open'; mark('open'); } if (sel !== 'open') selT = setTimeout(() => { if (live === 'touch') tp.pose = poseOf(sel); }, 900); }
-function pick(k) { clearTimeout(selT); sel = k; tp.pose = poseOf(k); tp.m = M4.includes(k) ? k : ''; tp.x = k === 'rings' ? .26 : 0; mark(k); }
+function pick(k) { clearTimeout(selT); sel = k; tp.pose = poseOf(k); tp.m = M4.includes(k) ? k : ''; tp.x = k === 'rings' ? E.cam.viewW > 4 ? .30 : .26 : 0; mark(k); }
 // klavye: oklar eli taşır, boşluk yumruk yapar, rakamlar şekil seçer
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && (fsOn() || performance.now() - fsT < 500)) return; /* Esc önce tam ekrandan çıkarır */ if (e.key === 'Escape' && live !== 'demo') { $('#bBack').onclick(); $('#goCam').focus(); return; } if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = 1; squeeze(); e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
 addEventListener('keyup', e => { if (e.key === ' ' && tp.bk) { letGo(); tp.bk = 0; } });
@@ -271,17 +275,19 @@ let lostGL = false, camN = 0, reT = -1e9;
 video.addEventListener('pause', () => { if (live === 'cam' && !document.hidden && video.srcObject) video.play().catch(() => {}); }); // telefon görüntüyü duraklatırsa sürdür
 const camOff = () => { if (video.srcObject) { video.srcObject.getTracks().forEach(t => { t.onended = null; t.stop(); }); video.srcObject = null; } };
 async function reCam() { const n = performance.now(); if (n - reT < 3000) { clearTimeout(reCam.t); reCam.t = setTimeout(() => { const k = video.srcObject && video.srcObject.getVideoTracks()[0]; if (live === 'cam' && (!k || k.readyState === 'ended')) reCam(); }, 3100); return; } reT = n; await goCam(); if (live === 'cam' && !$('#introE').hidden) $('#bBack').onclick(); }
+const home = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || mobile && matchMedia('(display-mode: fullscreen)').matches; // ana ekrandan açılmış: adres çubuğu yok
 async function goCam() {
   const me = ++camN; snd.start(); $('#goCam').disabled = true; $('#goCam').textContent = 'Kamera açılıyor';
   try { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error(), { name: 'Yok' }); const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } }); if (me !== camN) { s.getTracks().forEach(t => t.stop()); return; } camOff(); video.srcObject = s; s.getVideoTracks()[0].onended = () => { if (live === 'cam' && !document.hidden) reCam(); }; await video.play(); if (me !== camN) return; }
-  catch (e) { if (me !== camN) return; camOff(); const no = e && e.name === 'NotAllowedError', p = $('#introE'); p.textContent = no ? 'Kamera izni kapalı. Adres çubuğundaki site ayarlarından Kamera iznini aç, sonra yeniden dene. İstersen dokunarak da oynayabilirsin.' : e && e.name === 'Yok' ? 'Bu tarayıcı kamerayı açmıyor. Oyunu Safari ya da Chrome ile aç, istersen dokunarak oyna.' : e && e.name === 'NotFoundError' ? 'Bu cihazda kamera bulunamadı. Dokunarak oynayabilirsin.' : 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir; onu kapatıp yeniden dene. (' + (e && e.name || e) + ')'; p.hidden = false; $('#goCam').disabled = false; $('#goCam').textContent = 'Yeniden dene'; return; }
+  catch (e) { if (me !== camN) return; camOff(); const no = e && e.name === 'NotAllowedError', p = $('#introE'); p.textContent = no && home ? 'Kamera izni kapalı. Oyunu tamamen kapatıp yeniden aç, sorulunca Kamera iznini ver. Sorulmuyorsa telefonun ayarlarından izin ver. İstersen dokunarak da oynayabilirsin.' : no ? 'Kamera izni kapalı. Adres çubuğundaki site ayarlarından Kamera iznini aç, sonra yeniden dene. İstersen dokunarak da oynayabilirsin.' : e && e.name === 'Yok' ? 'Bu tarayıcı kamerayı açmıyor. Oyunu Safari ya da Chrome ile aç, istersen dokunarak oyna.' : e && e.name === 'NotFoundError' ? 'Bu cihazda kamera bulunamadı. Dokunarak oynayabilirsin.' : 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir; onu kapatıp yeniden dene. (' + (e && e.name || e) + ')'; p.hidden = false; $('#goCam').disabled = false; $('#goCam').textContent = 'Yeniden dene'; return; }
   $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; $('#introE').hidden = true;
   enter('cam'); trk.start(); status();
 }
 function enter(m) { live = m; mark('none'); document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); lostT = 0; waitT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, kızarıp alev alsın. Bırak, patlasın.', 5000); } }
 $('#goCam').onclick = goCam; const camReset = () => { camN++; $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; };
 $('#goTouch').onclick = () => { camReset(); camOff(); snd.start(); enter('touch'); };
-$('#bSnd').onclick = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); };
+const sndFlip = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); return on; };
+$('#bSnd').onclick = () => store('trz-ses', sndFlip() ? 1 : 0); if (store('trz-ses') === '0') sndFlip(); // kapatılan ses sonraki açılışta da kapalı kalır
 // tam ekran: bilgisayar, Android ve iPad'de tarayıcının kendi tam ekranı. iPhone web sayfasına bunu vermez; orada ana ekrana ekleme yolu gösterilir.
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement, fsCan = document.fullscreenEnabled || document.webkitFullscreenEnabled; let fsT = -1e9;
 const fsHelp = () => msg('iPhone tam ekranı düğmeyle açtırmıyor. Safari\'de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Oyunu oradan açınca adres çubuğu olmaz.', 9000);
@@ -290,10 +296,10 @@ async function goFull() {
   try { if (fsOn()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { const r = document.documentElement; await (r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen()); } } catch (e) { msg('Tam ekran açılamadı', 2500); }
 }
 const fsMark = () => { const on = !!fsOn(), b = $('#bFull'); fsT = performance.now(); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Tam ekrandan çık' : 'Tam ekran yap'); };
-$('#bFull').hidden = fsCan ? mobile && matchMedia('(display-mode: fullscreen)').matches : !/iPhone|iPod/.test(navigator.userAgent) || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; // ana ekrandan açılmışsa zaten çubuksuzdur
+$('#bFull').hidden = fsCan ? mobile && matchMedia('(display-mode: fullscreen)').matches : !/iPhone|iPod/.test(navigator.userAgent) || home; // ana ekrandan açılmışsa zaten çubuksuzdur
 $('#bFull').onclick = goFull; for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fsMark);
 addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#bFull').hidden) goFull(); });
-$('#bBack').onclick = () => { trk.stop(); camReset(); camOff(); clearTimeout(selT); up(); live = 'demo'; demoT = 0; tp.x = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
+$('#bBack').onclick = () => { trk.stop(); camReset(); camOff(); clearTimeout(selT); up(); live = 'demo'; demoT = 0; tp.x = 0; tp.y = .05; tp.m = ''; tp.bk = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
 const cvs = $('#gl'); let pd = null;
 // telefon ekran kartını geri alırsa siyah ekranda kalınmaz: geri verildiğinde oyun kendini tazeler
 cvs.addEventListener('webglcontextlost', e => { e.preventDefault(); lostGL = true; msg('Görüntü yenileniyor…'); }); cvs.addEventListener('webglcontextrestored', () => location.reload());
@@ -302,7 +308,7 @@ cvs.addEventListener('pointerdown', e => { if (live !== 'touch' || pd) return; p
 addEventListener('pointermove', e => { if (!pd || e.pointerId !== pd.id) return; pd.m += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); tp.x = Math.max(-.32, Math.min(.32, (e.clientX / innerWidth - .5))); tp.y = Math.max(-.2, Math.min(.27, (.5 - e.clientY / innerHeight) * .7)); });
 const up = e => { if (!pd || e && e.pointerId !== undefined && e.pointerId !== pd.id) return; clearTimeout(pd.t); if (pd.f) letGo(); pd = null; };
 addEventListener('blur', () => { up(); if (tp.bk) { letGo(); tp.bk = 0; } }); // pencere odağı gidince yumruk takılı kalmasın
- addEventListener('pointerup', up); addEventListener('pointercancel', up);
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
 const diag = () => `TAARRUZ ${VER} · ${new Date().toLocaleString('tr-TR')}\n${navigator.userAgent}\nekran ${innerWidth}×${innerHeight} · oran ${dpr} · ${E.info()}\n${fps.toFixed(0)} fps · ${E.count} parçacık · basamak ${lv}${locked ? ' sabit' : ''} · takılma %${jank.toFixed(1)} · en uzun kare ${worst.toFixed(0)} ms · işlemci ${cpu.toFixed(1)} ms\nel: ${trk.state} · ${trk.mode} · ${trk.rate.toFixed(0)}/sn · ${trk.ms.toFixed(0)} ms · kopma ${trk.gaps || 0} · elliyken ${trk.msH.toFixed(0)} ms · en uzun ${trk.maxH.toFixed(0)} ms · yeniden bulma ${trk.again} · hafifletme ${hTry ? 'deneniyor' : hOff ? 'işe yaramadı' : '-'} · kare alma ${trk.grab.toFixed(1)} ms · ${trk.found}/${trk.reads} bulundu · iki el ${trk.two || 0} · video ${video.videoWidth}×${video.videoHeight}\navuç yukarı ${h[0].up.toFixed(2)} · yüz ${h[0].face.toFixed(2)} · son: ${glog.join(' ')}\nses ${snd.state} · hata: ${trk.err || loop.e || 'yok'}`;
 // tanı raporu: giriş ekranında oyunun adına basılı tutunca kopyalanır
 const copyDiag = async () => { const d = diag(); try { await navigator.clipboard.writeText(d); msg('Tanı raporu kopyalandı', 2500); } catch (e) { msg(d, 15000); } };
@@ -310,7 +316,7 @@ const copyDiag = async () => { const d = diag(); try { await navigator.clipboard
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (E.resize(1)) settle = 1; }, 150); });
 document.addEventListener('visibilitychange', () => { snd.suspend(document.hidden); if (!document.hidden && live === 'cam') { const k = video.srcObject && video.srcObject.getVideoTracks()[0]; if (!k || k.readyState === 'ended') reCam(); else video.play().catch(() => {}); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
-let lock; const awake = async () => { try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {} };
+let lock = null; const awake = async () => { if (lock || !navigator.wakeLock) return; lock = 1; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) { lock = null; } };
 document.addEventListener('pointerup', awake); document.addEventListener('visibilitychange', () => { if (!document.hidden && live !== 'demo') awake(); }); // geri dönünce dokunmadan da ekran açık kalsın
 if ('serviceWorker' in navigator && !TEST) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 window.__t = { st, E, trk, snd, tp, diag, step, POSE, burst, ui, ask, get shape() { return shape; }, get want() { return want; }, get gest() { return gest; }, get charge() { return Math.max(h[0].charge, h[1].charge); }, get h() { return h; }, get live() { return live; }, set live(v) { live = v; }, frame(n, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); ui(performance.now()); E.render(st); E.gl.finish(); } };

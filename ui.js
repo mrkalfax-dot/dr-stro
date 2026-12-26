@@ -1,5 +1,5 @@
 // Arayüz: hareket listesi ve oyunun kendi el iskeletinden çizilen eller.
-import { buildPose, POSE } from './hand.js';
+import { buildPose, POSE } from './hand.js?v=117';
 
 // Sıra, kolaydan zora öneri sırasıdır. ad: şeklin adı, el: nasıl yapılır
 export const SHAPES = [
@@ -68,8 +68,7 @@ export function drawHand(c, k, t, ink = '#f2f0f4') {
   let sc = H * 4.1, ox = W / 2, oy = H * .52;
   if (k === 'duo' || k === 'rings') { sc = H * 2.9; const d = W * (k === 'duo' ? .27 : lerp(.29, .155, g)); hand(x, P, ox - d, oy, sc, 1, 0, .25, -.10, ink, gap); hand(x, P, ox + d, oy, sc, -1, 0, .25, -.10, ink, gap); return; }
   if (k === 'sun') { sc = H * 2.7; const d = W * .30; for (const m of [1, -1]) hand(x, P, ox - m * d, oy, sc, m, 0, .25, -.08, ink, gap); x.strokeStyle = x.fillStyle = ink;
-    if (k === 'sun') { x.globalAlpha = g; x.beginPath(); x.arc(ox, oy, W * .075 * g + 1, 0, 7); x.fill(); x.lineWidth = Math.max(1.5, H * .014); for (let i = 0; i < 8; i++) { const a = i * .785 + (t || 0) * .6; x.beginPath(); x.moveTo(ox + Math.cos(a) * W * .10 * g, oy + Math.sin(a) * W * .10 * g); x.lineTo(ox + Math.cos(a) * W * .135 * g, oy + Math.sin(a) * W * .135 * g); x.stroke(); } x.globalAlpha = 1; }
-    return; }
+    x.globalAlpha = g; x.beginPath(); x.arc(ox, oy, W * .075 * g + 1, 0, 7); x.fill(); x.lineWidth = Math.max(1.5, H * .014); for (let i = 0; i < 8; i++) { const a = i * .785 + (t || 0) * .6; x.beginPath(); x.moveTo(ox + Math.cos(a) * W * .10 * g, oy + Math.sin(a) * W * .10 * g); x.lineTo(ox + Math.cos(a) * W * .135 * g, oy + Math.sin(a) * W * .135 * g); x.stroke(); } x.globalAlpha = 1; return; }
   // anka: altta iki tutam, üstte kanat çırpan kuş
   if (k === 'bird') { for (const m of [1, -1]) hand(x, P, ox - m * W * .25, H * .74, H * 2.25, m, 0, .3, -.12, ink, gap);
     const f = t === null ? .75 : .5 + .5 * Math.sin(t * 5), cy = H * .27, w = W * .36, tip = cy - H * (.02 + .17 * f); x.fillStyle = ink; x.globalAlpha = .35 + .65 * g;

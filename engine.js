@@ -1,30 +1,30 @@
-import * as SH from './shaders.js';
+import * as SH from './shaders.js?v=117';
 const TAU = Math.PI * 2;
 export function createEngine(canvas, opt) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.keep });
   if (!gl) throw new Error('WebGL2 yok');
   const hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
   gl.getExtension('OES_texture_float_linear');
-  const errs = [];
-  function prog(v, f, tf) {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
-      const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
-      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { const m = gl.getShaderInfoLog(o); errs.push(m); throw new Error('gölgelendirici: ' + m); }
-      gl.attachShader(p, o);
-    }
+  const KP = gl.getExtension('KHR_parallel_shader_compile');
+  function begin(v, f, tf) {
+    const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); return o; });
     if (tf) { ['aP', 'aV', 'aN', 'aS', 'aH'].forEach((k, i) => gl.bindAttribLocation(p, i, k)); gl.transformFeedbackVaryings(p, tf, gl.SEPARATE_ATTRIBS); }
-    gl.linkProgram(p);
+    gl.linkProgram(p); return { p, sh };
+  }
+  function finish({ p, sh }) {
+    for (const o of sh) if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('gölgelendirici: ' + gl.getShaderInfoLog(o));
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('bağlama: ' + gl.getProgramInfoLog(p));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), k = a.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, a.name); }
     return { p, u, a: k => gl.getAttribLocation(p, k) };
   }
-  const P = { sim: prog(SH.SIM, SH.NOP, ['oP', 'oV', 'oN']), shard: prog(SH.SHARD_V, SH.SHARD_F), deb: prog(SH.DEB_V, SH.DEB_F), bg: prog(SH.FS_V, SH.BG_F),
-    down: prog(SH.FS_V, SH.DOWN_F), dof: prog(SH.FS_V, SH.DOF_F), post: prog(SH.FS_V, SH.POST_F), bright: prog(SH.FS_V, SH.BRIGHT_F), blur: prog(SH.FS_V, SH.BLUR_F), out: prog(SH.FS_V, SH.OUT_F) };
+  // hepsi birden derlenmeye verilir, sonra beklenir: destekleyen cihazlarda açılış kısalır
+  const P = { sim: begin(SH.SIM, SH.NOP, ['oP', 'oV', 'oN']), shard: begin(SH.SHARD_V, SH.SHARD_F), deb: begin(SH.DEB_V, SH.DEB_F), bg: begin(SH.FS_V, SH.BG_F),
+    down: begin(SH.FS_V, SH.DOWN_F), dof: begin(SH.FS_V, SH.DOF_F), post: begin(SH.FS_V, SH.POST_F), bright: begin(SH.FS_V, SH.BRIGHT_F), blur: begin(SH.FS_V, SH.BLUR_F), out: begin(SH.FS_V, SH.OUT_F) };
+  for (const k in P) P[k] = finish(P[k]);
 
   // dalga ve alevin programı açılıştan sonra kurulur; hazır olana dek ana program çalışır, o da kurulamazsa oyun sürer
-  const more = () => { try { P.simX = prog(SH.SIMX(), SH.NOP, ['oP', 'oV', 'oN']); } catch (e) { console.error(e); } };
+  const more = () => { const b = begin(SH.SIMX(), SH.NOP, ['oP', 'oV', 'oN']); let n = 0; const look = () => { if (gl.isContextLost()) return; if (KP && !opt.keep && n++ < 200 && !gl.getProgramParameter(b.p, KP.COMPLETION_STATUS_KHR)) { setTimeout(look, 60); return; } try { P.simX = finish(b); } catch (e) { console.error(e); } }; look(); }; // derlenirken oyun durmaz
   if (opt.keep) more(); else setTimeout(more, 500);
 
   // ---- parçacıklar

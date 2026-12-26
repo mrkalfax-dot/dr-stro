@@ -3,7 +3,7 @@
 @font-face{font-family:Kufam;font-weight:600;font-display:swap;src:url(yazi/kufam-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Kufam;font-weight:600;font-display:swap;src:url(yazi/kufam-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
 /* Renkler sahneden alındı: gece, duman, gümüş, ışık. Kor rengi yalnız yumrukta, sahnenin kendisinde var. */
-:root{--gece:#0d0c12;--duman:#2a2832;--gumus:#c9c5d1;--isik:#f4f2f7;--gol:0 1px 3px rgba(8,8,12,.85),0 0 18px rgba(8,8,12,.55);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
+:root{--gece:#0d0c12;--duman:#2a2832;--gumus:#c9c5d1;--isik:#f4f2f7;--gol:0 1px 3px rgba(8,8,12,.85),0 0 18px rgba(8,8,12,.55);--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom);--l:env(safe-area-inset-left);--r:env(safe-area-inset-right)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--gece);color:var(--isik);font:500 16px/1.45 Kufam,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -17,7 +17,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .lnk{padding:13px 0;min-height:48px;text-decoration:underline;text-underline-offset:5px;text-decoration-color:rgba(244,242,247,.45)}
 
 /* giriş: ad yukarıda tam genişlikte, el ortada açıkta, eylem altta */
-#intro{position:fixed;inset:0;padding:calc(var(--t) + 58px) 24px calc(var(--b) + 24px);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;transition:opacity .45s;background:linear-gradient(transparent 58%,rgba(13,12,18,.86) 82%)}
+#intro{position:fixed;inset:0;padding:calc(var(--t) + 58px) calc(var(--r) + 24px) calc(var(--b) + 24px) calc(var(--l) + 24px);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;transition:opacity .45s;background:linear-gradient(transparent 58%,rgba(13,12,18,.86) 82%)}
 #intro button{pointer-events:auto}
 h1{font-size:min(16.6vw,96px);line-height:1;font-weight:600;letter-spacing:.015em;margin-left:-.05em;text-shadow:0 2px 26px rgba(13,12,18,.45)}
 h1{pointer-events:auto;align-self:flex-start;-webkit-touch-callout:none}.play h1{pointer-events:none}
@@ -29,13 +29,14 @@ h1{pointer-events:auto;align-self:flex-start;-webkit-touch-callout:none}.play h1
 small{font-size:14px;color:var(--gumus);text-shadow:var(--gol)}
 .play #intro{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}.play #intro button{pointer-events:none}
 
-#top{position:fixed;top:calc(var(--t) + 6px);left:8px;right:8px;display:flex;align-items:center;pointer-events:none;filter:drop-shadow(0 1px 4px rgba(8,8,12,.8))}
+#top{position:fixed;top:calc(var(--t) + 6px);left:calc(var(--l) + 8px);right:calc(var(--r) + 8px);display:flex;align-items:center;pointer-events:none;filter:drop-shadow(0 1px 4px rgba(8,8,12,.8))}
 #top span{flex:1}#top button{pointer-events:auto;width:48px;height:48px;display:grid;place-items:center}
 #bBack{visibility:hidden}.play #bBack{visibility:visible}
 #bFull[hidden],#bFull .b,#bFull.on .a{display:none}#bFull.on .b{display:inline}
 #bSnd .x,#bSnd.off .w{display:none}#bSnd.off .x{display:inline}
 #msg{position:fixed;left:50%;top:calc(var(--t) + 60px);transform:translateX(-50%);width:max-content;max-width:min(88vw,460px);white-space:pre-wrap;text-align:center;text-wrap:balance;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3;padding:10px 16px;border-radius:14px;background:rgba(13,12,18,.74)}
 #msg.on{opacity:1}
+@media(max-width:759px) and (min-height:481px){body:not(.play) #msg{top:calc(var(--t) + 74px + min(16.6vw,96px))}} /* girişte oyunun adını örtmesin */
 
 /* oyun: ortada tek satır konuşur. Durum, şeklin adı ya da sıradaki hareket */
 #mid{position:fixed;left:16px;right:16px;bottom:calc(var(--b) + 100px);display:grid;justify-items:center;align-items:end;text-align:center;pointer-events:none;opacity:0;text-shadow:var(--gol)}.play #mid{opacity:1}
@@ -49,17 +50,17 @@ small{font-size:14px;color:var(--gumus);text-shadow:var(--gol)}
 #dock{position:fixed;left:0;right:0;bottom:calc(var(--b) + 6px);display:flex;flex-direction:column;align-items:flex-start;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .45s}
 .play #dock{opacity:1;visibility:visible}.play #dock button,.play #gs{pointer-events:auto}
 #dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:210px;background:linear-gradient(transparent,rgba(13,12,18,.80));z-index:-1;pointer-events:none}
-#gs{position:relative;width:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:6px 22px;-webkit-mask:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}#gs::-webkit-scrollbar{display:none}
+#gs{position:relative;width:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:6px calc(var(--r) + 22px) 6px calc(var(--l) + 22px);-webkit-mask:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}#gs::-webkit-scrollbar{display:none}
 #gs button{flex:none;width:60px;height:68px;display:grid;place-items:center}
 #gs canvas{width:58px;height:58px;opacity:.42;transition:opacity .2s,transform .2s}#gs .on canvas{opacity:1;transform:scale(1.14)}
 
-
 @media(min-width:760px){
-  #intro{padding:0 56px 48px;justify-content:flex-end;gap:14px;background:linear-gradient(90deg,rgba(13,12,18,.62),transparent 52%)}
+  #intro{padding:0 calc(var(--r) + 56px) calc(var(--b) + 48px) calc(var(--l) + 56px);justify-content:flex-end;gap:14px;background:linear-gradient(90deg,rgba(13,12,18,.62),transparent 52%)}
   #goCam{width:auto;min-width:300px}#go p{font-size:21px}
   #mid{bottom:calc(var(--b) + 104px)}#hint canvas{width:160px;height:160px}
-  #gs{justify-content:safe center}#gs button{width:76px}
+  #gs{justify-content:safe center}#gs button{width:62px}
 }
 @media(max-height:480px){h1{font-size:min(12vw,20vh)}#intro{padding-top:14px}#go p{margin-bottom:8px}#mid{bottom:calc(var(--b) + 84px)}}
+@media(max-height:480px){#goCam{width:auto;min-width:min(300px,46vw)}body:not(.play) #msg{top:auto;bottom:calc(var(--b) + 16px);left:auto;right:calc(var(--r) + 16px);transform:none;max-width:44vw}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(prefers-contrast:more){#gs canvas{opacity:.6}#gs .on canvas{opacity:1;transform:scale(1.22)}:root{--gumus:#f4f2f7}}
