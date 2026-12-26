@@ -1,5 +1,5 @@
 // Arayüz: hareket listesi ve oyunun kendi el iskeletinden çizilen eller.
-import { buildPose, POSE } from './hand.js?v=117';
+import { buildPose, POSE } from './hand.js?v=118';
 
 // Sıra, kolaydan zora öneri sırasıdır. ad: şeklin adı, el: nasıl yapılır
 export const SHAPES = [
