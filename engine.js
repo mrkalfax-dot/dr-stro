@@ -1,4 +1,4 @@
-import * as SH from './shaders.js?v=118';
+import * as SH from './shaders.js?v=119';
 const TAU = Math.PI * 2;
 export function createEngine(canvas, opt) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.keep });
@@ -23,10 +23,11 @@ export function createEngine(canvas, opt) {
     down: begin(SH.FS_V, SH.DOWN_F), dof: begin(SH.FS_V, SH.DOF_F), post: begin(SH.FS_V, SH.POST_F), bright: begin(SH.FS_V, SH.BRIGHT_F), blur: begin(SH.FS_V, SH.BLUR_F), out: begin(SH.FS_V, SH.OUT_F) };
   for (const k in P) P[k] = finish(P[k]);
 
-  // dalga ve alevin programı açılıştan sonra kurulur; hazır olana dek ana program çalışır, o da kurulamazsa oyun sürer
-  const more = () => { const b = begin(SH.SIMX(), SH.NOP, ['oP', 'oV', 'oN']); let n = 0; const look = () => { if (gl.isContextLost()) return; if (KP && !opt.keep && n++ < 200 && !gl.getProgramParameter(b.p, KP.COMPLETION_STATUS_KHR)) { setTimeout(look, 60); return; } try { P.simX = finish(b); } catch (e) { console.error(e); } }; look(); }; // derlenirken oyun durmaz
-  if (opt.keep) more(); else setTimeout(more, 500);
-
+  // özel şekillerin programları açılıştan sonra sırayla kurulur; hazır olana dek ana program çalışır, kurulamazsa oyun yine sürer
+  P.x = [];
+  const more = i => { const b = begin(SH.SIMX(i + 1), SH.NOP, ['oP', 'oV', 'oN']); let n = 0; const next = () => { if (i < 2) opt.keep ? more(i + 1) : setTimeout(() => more(i + 1), 120); };
+    const look = () => { if (gl.isContextLost()) return; if (KP && !opt.keep && n++ < 200 && !gl.getProgramParameter(b.p, KP.COMPLETION_STATUS_KHR)) { setTimeout(look, 60); return; } // derlenirken oyun durmaz
+      try { const x = finish(b); warm(x); P.x[i] = x; } catch (e) { console.error(e); } next(); }; look(); };
   // ---- parçacıklar
   const N = opt.count; let drawN = N;
   let sd = 1234567; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
@@ -58,6 +59,10 @@ export function createEngine(canvas, opt) {
     return { sim, draw, tf };
   });
   let cur = 0;
+  // tek parçacıklık görünmez çizim: ekran kartı programı şimdi hazırlasın, şekil ilk kez çıkınca oyun takılmasın
+  function run(p, n) { const d = sets[1 - cur]; gl.useProgram(p.p); gl.bindVertexArray(sets[cur].sim); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, d.tf); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, n); gl.endTransformFeedback(); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); gl.bindVertexArray(null); }
+  const warm = p => { run(p, 1); gl.flush(); };
+  if (opt.keep) more(0); else setTimeout(() => more(0), 400);
 
   // ---- iri parçalar
   function torus(R, r, a, b) { const v = [], n = [], ix = []; for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) { const A = i / a * TAU, B = j / b * TAU, cx = Math.cos(A), sx = Math.sin(A); v.push((R + r * Math.cos(B)) * cx, (R + r * Math.cos(B)) * sx, r * Math.sin(B)); n.push(Math.cos(B) * cx, Math.cos(B) * sx, Math.sin(B)); if (i < a && j < b) { const q = i * (b + 1) + j; ix.push(q, q + b + 1, q + 1, q + 1, q + b + 1, q + b + 2); } } return { v, n, ix }; }
@@ -115,12 +120,10 @@ export function createEngine(canvas, opt) {
   const f3 = (l, v) => l && gl.uniform3f(l, v[0], v[1], v[2]), f1 = (l, v) => l && gl.uniform1f(l, v);
   const EJ = new Float32Array(126);
   function sim(s, dt) {
-    const x = P.simX && (s.sea > 0 || s.mus[2] > 0 || s.sec[0] + s.sec[1] > 0 || s.rage > 0 || s.fire > 0 || s.m4[0] + s.m4[1] + s.m4[2] + s.m4[3] > 0), p = x ? P.simX : P.sim, u = p.u; gl.useProgram(p.p); if (x) { gl.uniform2f(u.uSea, s.sea, s.sw); f1(u.uFire, s.fire); f1(u.uRg, s.rage); gl.uniform4fv(u.uM, s.m4); gl.uniform2fv(u.uSec, s.sec); gl.uniform3fv(u.uMus, s.mus); gl.uniform1fv(u.uSp, s.sp); }
+    const w = s.sec[0] + s.sec[1] > 0 ? 3 : s.m4[0] + s.m4[1] + s.m4[2] + s.m4[3] > 0 ? 2 : s.sea > 0 || s.rage > 0 || s.fire > 0 ? 1 : 0, x = w && P.x[w - 1], p = x || P.sim, u = p.u; gl.useProgram(p.p); if (x) { gl.uniform2f(u.uSea, s.sea, s.sw); f1(u.uFire, s.fire); f1(u.uRg, s.rage); gl.uniform4fv(u.uM, s.m4); gl.uniform2fv(u.uSec, s.sec); }
     gl.uniform3fv(u.J, s.J || EJ); gl.uniform3fv(u.Q, s.Q || EJ); gl.uniform3fv(u.uE, s.E); gl.uniform3fv(u.uEq, s.Eq); f3(u.uC2, s.C2); f3(u.uC2q, s.C2q); f3(u.uPp, s.pp); f3(u.uGust, s.gust); f3(u.uKc, s.kc); f1(u.uTwo, s.two); f1(u.uForm2, s.form2); f1(u.uHeat2, s.heat2); f1(u.uPw, s.pw); f1(u.uTor, s.tor); f1(u.uIce, s.ice); f1(u.uPop, s.pop); f3(u.uBp, s.bp); f3(u.uBq, s.bq); gl.uniform4fv(u.uHit, s.hit); gl.uniform4fv(u.uJT, s.jt); gl.uniform4fv(u.uJD, s.jd); f1(u.uTf, s.tf); f1(u.uBall, s.ball); f3(u.uPr, s.pr); f3(u.uFc, s.fc); f1(u.uGal, s.gal); f1(u.uInf, s.inf); f1(u.uMor, s.mor); f1(u.uBr, s.br); f1(u.uRel, s.rel); f1(u.uMa, s.ma); f1(u.uWarp, s.warp); f1(u.uDrift, s.drift); f1(u.uDna, s.dna); f1(u.uJoin, s.join); f1(u.uJp, s.jp); f1(u.uCz, cam.dist); f1(u.uHot, s.hot); f3(u.uPn, s.pn); gl.uniform3fv(u.uFa, s.fa); gl.uniform3fv(u.uFb, s.fb); gl.uniform1i(u.uFn, s.fn); f3(u.uC, s.C); f3(u.uCq, s.Cq); f3(u.uAx, s.axis); gl.uniform3fv(u.uTrail, s.trail);
     f1(u.uS, s.S); f1(u.uT, s.t); f1(u.uDt, dt); f1(u.uForm, s.form); f1(u.uHeat, s.heat); f1(u.uKick, s.kick); f1(u.uHold, s.hold); f1(u.uField, s.field); f1(u.uTrailW, s.trailW); f1(u.uFloor, cam.floor); f1(u.uSpin, s.spin); f1(u.uSpeed, s.speed); f1(u.uTight, s.tight); f1(u.uWide, Math.max(cam.viewW, 4));
-    const d = sets[1 - cur]; gl.bindVertexArray(sets[cur].sim); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, d.tf);
-    gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, drawN); gl.endTransformFeedback();
-    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); gl.bindVertexArray(null); cur = 1 - cur;
+    run(p, drawN); cur = 1 - cur;
   }
   function pass(pr, dst, texs, set) { gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : W, dst ? dst.h : HT); gl.useProgram(pr.p);
     texs.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); }); set && set(pr.u); gl.drawArrays(gl.TRIANGLES, 0, 3); }

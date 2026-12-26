@@ -10,12 +10,14 @@ function make(base, n) {
     { baseOptions: { modelAssetPath: base + 'mp/hand_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numHands: n,
       minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
 }
+// ilk okuma en yavaşıdır: boş bir kareyle önceden yapılır, oyunun ortasında takılma olmaz
+function isit(o) { try { var c = new OffscreenCanvas(320, 240), x = c.getContext('2d'); x.fillStyle = '#888'; x.fillRect(0, 0, 320, 240); for (var i = 0; i < 2; i++) { last = Math.max(last + 1, performance.now()); o.detectForVideo(c, last); } } catch (e) {} }
 onmessage = async function (e) {
   var d = e.data;
   if (d.type === 'init') {
     try { one = await make(d.base, 1); postMessage({ type: 'ready' }); }
     catch (err) { postMessage({ type: 'fail', err: String(err && err.message || err) }); return; }
-    try { duo = await make(d.base, 2); } catch (err) { duo = null; } // açılamazsa oyun tek elle sürer
+    isit(one); try { duo = await make(d.base, 2); isit(duo); } catch (err) { duo = null; } // açılamazsa oyun tek elle sürer
     return;
   }
   if (d.type === 'frame') {

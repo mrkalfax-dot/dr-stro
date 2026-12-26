@@ -1,8 +1,8 @@
-import { createEngine } from './engine.js?v=118';
-import { SHAPES, byKey, drawHand } from './ui.js?v=118';
-import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js?v=118';
-import { createSound } from './sound.js?v=118';
-const VER = 'v118', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
+import { createEngine } from './engine.js?v=119';
+import { SHAPES, byKey, drawHand } from './ui.js?v=119';
+import { createTracker, buildPose, POSE, classify, palmDir, fingers, Euro } from './hand.js?v=119';
+import { createSound } from './sound.js?v=119';
+const VER = 'v119', $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test');
 const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 const dpr = window.devicePixelRatio || 1, msg = (t, ms = 0) => { const m = $('#msg'); m.textContent = t; m.classList.toggle('on', !!t); clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => m.classList.remove('on'), ms); };
 
@@ -17,7 +17,7 @@ catch (e) { console.error(e); $('#go').hidden = true; msg('Bu cihaz 3B çizimi a
 const snd = createSound(), store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }, video = $('#cam');
 
 // ---- durum
-const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1, fire: 0, rage: 0, rph: 0, m4: [0, 0, 0, 0], sec: [0, 0], mus: [0, 0, 0], sp: new Float32Array(16) };
+const st = { J: new Float32Array(126), Q: new Float32Array(126), E: new Float32Array(6), Eq: new Float32Array(6), C: [0, 0, 0], Cq: [0, 0, 0], C2: [0, 0, 0], C2q: [0, 0, 0], axis: [0, 1, 0], trail: new Float32Array(192), tf: 0, bp: [0, 0, 0], bq: [0, 0, 0], ball: 0, pr: [0, 0, 0], br: .1, rel: 1, rv: 0, gap: 9, fk: 'dna', ma: 0, warp: 0, drift: 0, dna: 1, join: 0, jp: 0, hot: 0, pn: [0, 0, 1], fa: new Float32Array(15), fb: new Float32Array(15), fn: 0, hit: [0, 0, 0, 0], jt: new Float32Array(20), jd: new Float32Array(20), S: 11, t: 0, form: 0, form2: 0, two: 0, heat: 0, heat2: 0, kick: 0, kc: [0, 0, 0], hold: 1, field: 0, trailW: 0, pw: 0, pp: [0, 0, 0], tor: 0, ice: 0, pop: 0, gust: [0, 0, 0], spin: 0, speed: 0, tight: 1, warm: 0, flash: 0, push: 0, shake: 0, ab: 0, fc: [0, 0, 0], gal: 0, inf: 0, mor: 0, sea: 0, sdir: 1, sw: 1, fire: 0, rage: 0, rph: 0, m4: [0, 0, 0, 0], sec: [0, 0] };
 // her el için ayrı kayıt; tek el varken o el hep 0 numaradadır
 const newHand = () => ({ goal: new Float32Array(63), gv: new Float32Array(63), fl: Array.from({ length: 66 }, (_, i) => new Euro(i < 63 ? 2.2 : 1.8, i < 63 ? 9 : 2.2)), lastR: 0, seenT: -1e9, had: false, ix: 0, iy: 0, raw: null, face: 0, up: 0, ext: [0, 0, 0, 0, 0], popT: [0, 0, 0, 0, 0], gest: 'none', sc: {}, rd: {}, sure: 'none', unT: 0, lat: 0, step: .033, charge: 0, full: false, fistT: -9, pin: false, form: 0, C: [0, 0, 0], vel: [0, 0, 0], here: false });
 let h = [newHand(), newHand()], ansT = -1e9; // el ancak model 'yok' dediğinde yok sayılır; okumanın gecikmesi eli düşürmez
@@ -77,14 +77,18 @@ function setGest(o, g) {
   if (g === 'point') { for (let i = 0; i < 64; i++) st.trail.set(st.J.subarray(24, 27), i * 3); tv.fill(0); }
   if (p === 'pinch' && st.pw > .55) { st.pop = 1; st.pv = 1.6; snd.pop(); }
 }
-// gizli şekiller: parmaklar 1-2-3-4 diye açılırsa ejderha, 4-3-2-1 diye kapanırsa kılıç çemberi gelir. Arada kararsız kalan el diziyi bozmaz.
-const SEQ = [['point', 'two', 'three', 'four'], ['four', 'three', 'two', 'point']]; let sec = -1, secT = 0; const sq = [[0, -9], [0, -9]];
+// gizli şekiller: parmaklar 1-2-3-4 diye açılırsa ejderha gelir (arada kararsız kalan el diziyi bozmaz).
+// Açık duran avuçta başparmak katlanıp dört yapılırsa kılıç çemberi gelir. Dördü başka bir hareketten sonra yapınca galaksi çıkar.
+const SEQ = ['point', 'two', 'three', 'four'], KEEP = [['open', 'four'], ['open', 'four']]; let sec = -1, secN = -1, secT = 0, sqN = 0, sqT = -9, opT = -9, opL = 0;
 function chain(g, p) {
-  if (g === 'fist') { sec = -1; sq[0][0] = sq[1][0] = 0; return; } if (['horns', 'pinch', 'thumb', 'shaka'].includes(g)) { sq[0][0] = sq[1][0] = 0; if (secT > 2) sec = -1; return; }
-  if (live === 'demo' || !SEQ[0].includes(g)) return; if (sec >= 0) { if (secT < 2 || g === SEQ[sec][3]) return; sec = -1; secT = 0; } // başka net bir hareket gizli şekli bitirir
-  SEQ.forEach((S, i) => { const q = sq[i]; if (st.t - q[1] > 5) q[0] = 0; if (!q[0] && p === S[0]) q[0] = 1; if (g === S[q[0]]) q[0]++; else if (g !== S[q[0] - 1]) q[0] = g === S[0] ? 1 : 0; q[1] = st.t; if (q[0] === 4) { q[0] = 0; secN = i; } });
+  if (p === 'open') opL = st.t; // avuç az önce bırakıldı
+  if (g === 'open') { if (live !== 'touch') opT = st.t; return; } if (g === 'rest' || g === 'none') return;
+  if (g === 'fist') { sec = -1; sqN = 0; opT = -9; return; } if (live === 'demo') return;
+  const palm = opT > 0 && opL - opT > .5 && st.t - opL < 1; opT = -9;
+  if (sec >= 0) { if (secT < 2 || KEEP[sec].includes(g)) return; sec = -1; secT = 0; } // başka net bir hareket gizli şekli bitirir
+  if (st.t - sqT > 5) sqN = 0; if (g === SEQ[sqN]) sqN++; else if (g !== SEQ[sqN - 1]) sqN = g === SEQ[0] ? 1 : 0; sqT = st.t;
+  if (sqN === 4) { sqN = 0; secN = 0; secT = 0; } else if (g === 'four' && palm) { secN = 1; secT = 0; }
 }
-let secN = -1;
 let sunC = [0, 0, 0];
 function burst(o, k) { k += .6 * st.rage; drift = 1; driftT = 0; intentT = 0; gatherT = 0; driftG = 'open'; st.kick = .45 + .65 * k; st.kc = o.C.slice(); if (st.m4[3] > .4) { st.kc = sunC.slice(); st.kick *= 1.35; } mode = ''; st.hold = 0; slow = .16; st.hot = 1; st.flash = .25 + k * .35; st.pv = 2.2 + 3.2 * k; st.shk = .05 + .07 * k; h[0].charge = h[1].charge = 0; h[0].full = h[1].full = false; snd.boom(Math.min(1.25, .5 + .5 * k)); discover('fist'); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {} }
 
@@ -148,10 +152,10 @@ function step(rawDt) {
     h[0].here = here; h[1].here = here && duo; h.forEach(o => setGest(o, !o.here ? 'none' : md === 'sun' ? 'fist' : pose === 'duo' || pose === 'ice' || pose === 'ball' ? 'open' : pose)); iceWant = pose === 'ice';
   }
   // son hareketin kendi şekli kısa süre görünür, ardından gizli şekil belirir; dokuz buçuk saniye kalır
-  if (secN >= 0 && (secT += rawDt) > .8) { sec = secN; secN = -1; secT = 0; st.mor = 1; snd.rise(); snd.bell(); }
+  if (secN >= 0 && gest !== 'four' && gest !== 'rest' && gest !== 'open') secN = -1;
+  if (secN >= 0 && (secT += rawDt) > (secN ? .25 : .8)) { sec = secN; secN = -1; secT = 0; st.mor = 1; snd.rise(); snd.bell(); }
   if (sec >= 0) { secT += rawDt; iceWant = false; upT = 0; if (secT > 9.5 || drift || h[1].here || !h[0].here || live === 'demo') { sec = -1; secT = 0; st.mor = 1; } }
   for (let i = 0; i < 2; i++) { const on = sec === i ? 1 : 0; st.sec[i] = e(st.sec[i], on, on ? 2.0 : 3.6); if (st.sec[i] < .003) st.sec[i] = 0; }
-  { const m = snd.hear(st.sp), on = m ? 1 : 0; st.mus[2] = e(st.mus[2], on, 2.5); if (st.mus[2] < .003) st.mus[2] = 0; st.mus[0] = m ? e(st.mus[0], m[0], m[0] > st.mus[0] ? 26 : 7) : e(st.mus[0], 0, 5); if (st.mus[0] < .002) st.mus[0] = 0; st.mus[1] = m && m[1] && st.hold === 1 && !RM ? .55 + .45 * m[0] : 0; if (m && m[1] && !RM) { st.pv = Math.max(st.pv || 0, .55); st.spin += .10; } }
   const both = h[0].here && h[1].here; if (both && st.two < .02 && h[0].form > .5) snd.rise(); st.two = e(st.two, both ? 1 : 0, both ? 2.4 : 3.6); if (!both && st.two < .004) st.two = 0;
   st.Q.set(st.J); st.Cq = st.C.slice(); st.C2q = st.C2.slice(); st.Eq.set(st.E);
   calm = e(calm, bmode ? 1 : 0, bmode ? 5 : 7);
@@ -237,12 +241,12 @@ let hs = 0, hTry = null, hOff = false, hN = 0;
 function setLv(l) { lv = l; const p = E.scale; if (Math.abs(p - resOf(lv)) > .01) E.setScale(resOf(lv)); E.setCount(E.max * LAD[lv][1]); settle = 1; }
 function easeHand() {
   if (hOff || TEST || live !== 'cam' || st.two > .1 || !h[0].here) return; hs = trk.ms > 38 ? hs + 1 : 0;
-  if (hTry) { if (++hN < 7) return; if (trk.ms > hTry.ms * .85) { setLv(hTry.lv); hOff = true; } hTry = null; hs = 0; return; }
-  if (hs >= 5 && lv < 4) { hTry = { ms: trk.ms, lv }; hN = 0; setLv(Math.min(LAD.length - 1, lv + 2)); }
+  if (hTry) { if (++hN < 7 || st.speed > 1.2 && hN < 20) return; /* geçiş el dururken yapılır, göze takılmaz */ if (trk.ms > hTry.ms * .85) { setLv(hTry.lv); hOff = true; } hTry = null; hs = 0; return; }
+  if (hs >= 5 && lv < 4 && st.speed < 1.2) { hTry = { ms: trk.ms, lv }; hN = 0; setLv(Math.min(LAD.length - 1, lv + 2)); }
 }
 setInterval(easeHand, 1000);
 // İkinci eli aramak bir okumayı iki kat uzatır. Parmak hareketliyken hiç aranmaz, dururken seyrek, avuç açıkken sık aranır.
-setInterval(() => { const o = h[0], v = Math.hypot(...o.vel) / (st.S * .083); trk.scout = live !== 'cam' || !o.here || bmode ? 1e9 : o.gest === 'open' || o.gest === 'four' || o.gest === 'rest' ? (v > 2.5 ? 2000 : 800) : v > .5 ? 1e9 : 1500; }, 100);
+setInterval(() => { const o = h[0], v = Math.hypot(...o.vel) / (st.S * .083); trk.scout = live !== 'cam' || !o.here || bmode ? 1e9 : o.gest === 'open' || o.gest === 'four' || o.gest === 'rest' ? (v > 1.5 ? 1600 : 800) : v > .5 ? 1e9 : 1500; }, 100);
 function loop(t) {
   requestAnimationFrame(loop); if (document.hidden || lostGL) { lastT = t; return; } const d = Math.min(100, t - lastT || 16); lastT = t;
   sd = d < sd * 1.5 && d > sd * .5 ? sd + (d - sd) * .12 : d; const c0 = performance.now(); // küçük zamanlama titremeleri harekete yansımasın
@@ -281,9 +285,9 @@ let sel = 'open', selT = 0;
 const poseOf = k => k === 'rings' || M4.includes(k) ? 'duo' : k;
 function squeeze() { clearTimeout(selT); tp.pose = sel === 'sun' ? 'duo' : 'fist'; }
 function letGo() { clearTimeout(selT); tp.pose = 'open'; if (sel === 'fist' || sel === 'sun') { sel = 'open'; mark('open'); } if (sel !== 'open') selT = setTimeout(() => { if (live === 'touch') tp.pose = poseOf(sel); }, 900); }
-function pick(k) { clearTimeout(selT); sel = k; tp.pose = poseOf(k); tp.m = M4.includes(k) ? k : ''; tp.x = k === 'rings' ? E.cam.viewW > 4 ? .30 : .26 : 0; mark(k); }
+function pick(k, own = true) { clearTimeout(selT); if (k === 'open' && own) opT = st.t; else if (k !== 'four') opT = -9; sel = k; tp.pose = poseOf(k); tp.m = M4.includes(k) ? k : ''; tp.x = k === 'rings' ? E.cam.viewW > 4 ? .30 : .26 : 0; mark(k); }
 // klavye: oklar eli taşır, boşluk yumruk yapar, rakamlar şekil seçer
-addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && (fsOn() || performance.now() - fsT < 500)) return; /* Esc önce tam ekrandan çıkarır */ if (e.key === 'Escape' && $('#mus').classList.contains('on')) { musMenu(false); $('#bMus').focus(); return; } if (e.key === 'Escape' && clean) { setClean(false); return; } if (e.key === 'Escape' && live !== 'demo') { $('#bBack').onclick(); $('#goCam').focus(); return; } if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = 1; squeeze(); e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
+addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && (fsOn() || performance.now() - fsT < 500)) return; /* Esc önce tam ekrandan çıkarır */ if (e.key === 'Escape' && clean) { setClean(false); return; } if (e.key === 'Escape' && live !== 'demo') { $('#bBack').onclick(); $('#goCam').focus(); return; } if (live !== 'touch' || e.target.closest && e.target.closest('button') && e.key === ' ') return; const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (d && !(e.target.closest && e.target.closest('#gs'))) { tp.x = Math.max(-.32, Math.min(.32, tp.x + d[0])); tp.y = Math.max(-.2, Math.min(.27, tp.y + d[1])); e.preventDefault(); } else if (e.key === ' ' && !e.repeat) { tp.bk = 1; squeeze(); e.preventDefault(); } else if (/^[1-9]$/.test(e.key)) pick(SHAPES[e.key - 1].k); });
 addEventListener('keyup', e => { if (e.key === ' ' && tp.bk) { letGo(); tp.bk = 0; } });
 // arama gelmesi gibi bir kesintide kamera kapanırsa oyun kendiliğinden yeniden açar; açamazsa girişe döner
 let lostGL = false, camN = 0, reT = -1e9;
@@ -298,28 +302,18 @@ async function goCam() {
   $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; $('#introE').hidden = true;
   enter('cam'); trk.start(); status();
 }
-function enter(m) { live = m; mark('none'); document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); lostT = 0; waitT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open'); msg('Sürükle, elin gelsin. Basılı tut, kızarıp alev alsın. Bırak, patlasın.', 5000); } }
+function enter(m) { live = m; mark('none'); document.body.classList.add('play'); document.body.classList.toggle('cam', m === 'cam'); document.body.classList.toggle('touch', m === 'touch'); $('#intro').inert = true; ask(null); lostT = 0; waitT = 0; shape = 'none'; if (m === 'cam') { h.forEach(o => { setGest(o, 'none'); o.seenT = -1e9; o.had = false; o.here = false; }); } else { h[0].here = h[1].here = false; pick('open', false); msg('Sürükle, elin gelsin. Basılı tut, kızarıp alev alsın. Bırak, patlasın.', 5000); } }
 $('#goCam').onclick = goCam; const camReset = () => { camN++; $('#goCam').disabled = false; $('#goCam').textContent = 'Kamerayla başla'; };
 $('#goTouch').onclick = () => { camReset(); camOff(); snd.start(); enter('touch'); };
 const sndFlip = () => { const on = snd.toggle(); $('#bSnd').classList.toggle('off', !on); $('#bSnd').setAttribute('aria-label', on ? 'Sesi kapat' : 'Sesi aç'); return on; };
 $('#bSnd').onclick = () => store('trz-ses', sndFlip() ? 1 : 0); if (store('trz-ses') === '0') sndFlip(); // kapatılan ses sonraki açılışta da kapalı kalır
 // ---- gösteri kipi: şerit, düğmeler ve yazılar gizlenir. Ekrana kısa dokununca düğmeler birkaç saniye geri gelir.
 let clean = false, pkT = 0; const peek = ms => { clearTimeout(pkT); document.body.classList.toggle('peek', ms > 0); if (ms > 0) pkT = setTimeout(() => document.body.classList.remove('peek'), ms); };
-function setClean(v) { clean = v; document.body.classList.toggle('clean', v); const b = $('#bEye'); b.classList.toggle('off', v); b.setAttribute('aria-label', v ? 'Düğmeleri geri getir' : 'Düğmeleri gizle'); peek(0); if (v) { musMenu(false); ask(null); msg('Ekrana dokununca düğmeler geri gelir', 2200); } else msg(''); }
+function setClean(v) { clean = v; document.body.classList.toggle('clean', v); const b = $('#bEye'); b.classList.toggle('off', v); b.setAttribute('aria-label', v ? 'Düğmeleri geri getir' : 'Düğmeleri gizle'); peek(0); if (v) { ask(null); msg('Ekrana dokununca düğmeler geri gelir', 2200); } else msg(''); }
 $('#bEye').onclick = () => { setClean(!clean); $('#bEye').blur(); };
 { let q = null; addEventListener('pointerdown', e => { q = { t: performance.now(), x: e.clientX, y: e.clientY }; }); addEventListener('pointerup', e => { if (clean && q && performance.now() - q.t < 300 && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 14 && !(e.target.closest && e.target.closest('button'))) peek(document.body.classList.contains('peek') ? 0 : 4000); q = null; }); }
 addEventListener('keydown', e => { if (!clean) return; if (e.key === 'Tab') peek(6000); });
 addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && live !== 'demo') setClean(!clean); });
-// ---- müzikle oynama
-function musMenu(v) { const m = $('#mus'); m.classList.toggle('on', v); m.inert = !v; $('#bMus').setAttribute('aria-expanded', v); }
-const musMark = () => { const k = snd.music; $('#bMus').classList.toggle('lit', !!k); $('#musOff').hidden = !k; };
-$('#bMus').onclick = () => { musMark(); musMenu(!$('#mus').classList.contains('on')); };
-$('#musFile').onclick = () => { snd.start(); $('#musIn').value = ''; $('#musIn').click(); };
-const musGo = async (f, bad) => { musMenu(false); const me = ++musGo.n; try { const r = await f(); if (live === 'demo' || me !== musGo.n) { if (live === 'demo') snd.musicOff(); return; } if (r === 'dokun') msg('Şarkı hazır, ekrana dokununca başlar', 5000); } catch (e) { if (live !== 'demo' && me === musGo.n) msg(bad(e), 5000); } musMark(); }; musGo.n = 0;
-$('#musIn').onchange = () => { const f = $('#musIn').files[0]; if (f) musGo(() => snd.playFile(f), () => 'Bu dosya çalınamadı. Başka bir şarkı seç.'); };
-$('#musMic').onclick = () => musGo(() => snd.listen(), e => e && e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. İstersen cihazından şarkı seç.' : 'Mikrofon açılamadı. İstersen cihazından şarkı seç.');
-$('#musOff').onclick = () => { musGo.n++; snd.musicOff(); musMark(); musMenu(false); };
-addEventListener('pointerdown', e => { if ($('#mus').classList.contains('on') && !(e.target.closest && e.target.closest('#mus,#bMus'))) musMenu(false); });
 // tam ekran: bilgisayar, Android ve iPad'de tarayıcının kendi tam ekranı. iPhone web sayfasına bunu vermez; orada ana ekrana ekleme yolu gösterilir.
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement, fsCan = document.fullscreenEnabled || document.webkitFullscreenEnabled; let fsT = -1e9;
 const fsHelp = () => msg('iPhone tam ekranı düğmeyle açtırmıyor. Safari\'de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Oyunu oradan açınca adres çubuğu olmaz.', 9000);
@@ -331,7 +325,7 @@ const fsMark = () => { const on = !!fsOn(), b = $('#bFull'); fsT = performance.n
 $('#bFull').hidden = fsCan ? mobile && matchMedia('(display-mode: fullscreen)').matches : !/iPhone|iPod/.test(navigator.userAgent) || home; // ana ekrandan açılmışsa zaten çubuksuzdur
 $('#bFull').onclick = goFull; for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fsMark);
 addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#bFull').hidden) goFull(); });
-$('#bBack').onclick = () => { musGo.n++; snd.musicOff(); musMark(); musMenu(false); if (clean) setClean(false); sec = secN = -1; secT = 0; trk.stop(); camReset(); camOff(); clearTimeout(selT); up(); live = 'demo'; demoT = 0; tp.x = 0; tp.y = .05; tp.m = ''; tp.bk = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
+$('#bBack').onclick = () => { if (clean) setClean(false); sec = secN = -1; secT = 0; sqN = 0; opT = -9; trk.stop(); camReset(); camOff(); clearTimeout(selT); up(); live = 'demo'; demoT = 0; tp.x = 0; tp.y = .05; tp.m = ''; tp.bk = 0; document.body.classList.remove('play', 'cam', 'touch'); $('#intro').inert = false; ask(null); $('#say').classList.remove('on'); msg(''); };
 const cvs = $('#gl'); let pd = null;
 // telefon ekran kartını geri alırsa siyah ekranda kalınmaz: geri verildiğinde oyun kendini tazeler
 cvs.addEventListener('webglcontextlost', e => { e.preventDefault(); lostGL = true; msg('Görüntü yenileniyor…'); }); cvs.addEventListener('webglcontextrestored', () => location.reload());

@@ -32,10 +32,7 @@ small{font-size:14px;color:var(--gumus);text-shadow:var(--gol)}
 #top{position:fixed;top:calc(var(--t) + 6px);left:calc(var(--l) + 8px);right:calc(var(--r) + 8px);display:flex;align-items:center;pointer-events:none;filter:drop-shadow(0 1px 4px rgba(8,8,12,.8))}
 #top span{flex:1}#top button{pointer-events:auto;width:48px;height:48px;display:grid;place-items:center}
 #bBack{visibility:hidden}.play #bBack{visibility:visible}
-#bMus,#bEye{display:none!important}.play #bMus,.play #bEye{display:grid!important}#bEye .x{display:none}#bEye.off .x{display:inline}#bMus.lit svg{fill:rgba(244,242,247,.9)}
-/* müzik seçimi */
-#mus{position:fixed;top:calc(var(--t) + 58px);right:calc(var(--r) + 12px);width:min(300px,86vw);display:grid;padding:6px;border-radius:16px;background:rgba(20,19,26,.94);z-index:4;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}#mus.on{opacity:1;visibility:visible;transition:opacity .2s}
-#mus button{text-align:left;padding:12px 14px;min-height:48px;border-radius:11px}#mus button:active{background:rgba(244,242,247,.12)}#mus button+button:not([hidden]){border-top:1px solid rgba(244,242,247,.10)}#mus small{display:block;font-size:13px;line-height:1.35;margin-top:3px;text-shadow:none}
+#bEye{display:none!important}.play #bEye{display:grid!important}#bEye .x{display:none}#bEye.off .x{display:inline}
 /* gösteri kipi */
 #top,#dock{transition:opacity .35s}.clean:not(.peek) #top,.clean:not(.peek) #dock{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}.clean:not(.peek) #top *,.clean:not(.peek) #dock *{visibility:hidden!important;pointer-events:none!important}.clean:not(.wait) #mid{opacity:0!important}.clean:not(.peek) #gl{cursor:none}
 #bFull[hidden],#bFull .b,#bFull.on .a{display:none}#bFull.on .b{display:inline}

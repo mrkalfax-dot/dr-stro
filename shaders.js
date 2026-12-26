@@ -44,22 +44,23 @@ vec3 handPt(bool q, vec4 h, out vec3 n){
   return A+d*L*t+rad*r;
 }`;
 
-// EK: yalnız dev dalga ve alev sırasında kullanılan ayrı program; öteki hareketler onun yükünü taşımaz
-export const SIMX = () => SIM.replace('precision highp float;', '#define EK\nprecision highp float;');
+// EK: özel şekillerin ayrı programları. 1 dev dalga ve alev, 2 iki elin şekilleri, 3 gizli şekiller.
+// Her biri yalnız kendi şeklini taşır; öteki hareketler onların yükünü taşımaz.
+export const SIMX = n => SIM.replace('precision highp float;', `#define EK ${n}\nprecision highp float;`);
 export const SIM = H + HAND + `
 in vec4 aP,aV,aN,aS,aH;
 out vec4 oP,oV,oN;
 uniform float uT,uDt,uForm,uHeat,uKick,uHold,uField,uTrailW,uFloor,uSpin,uSpeed,uTight,uCount,uWide;
 uniform vec3 uC,uCq,uC2,uC2q,uAx,uTrail[64],uPp,uGust,uKc,uBp,uBq; uniform vec4 uHit,uJT[5],uJD[5]; 
 #ifdef EK
-uniform vec2 uSea; uniform vec4 uM; uniform float uFire,uRg,uSp[16]; uniform vec2 uSec; uniform vec3 uMus; float fla=0., foam=0., hotr=0.;
+uniform vec2 uSea; uniform vec4 uM; uniform float uFire,uRg; uniform vec2 uSec; float fla=0., foam=0., hotr=0.;
 #endif
 uniform float uTf,uBall,uBr,uRel,uMa,uWarp,uDrift,uDna,uJoin,uJp,uCz,uHot,uGal,uInf,uMor; uniform vec3 uPr,uFc,uPn,uFa[5],uFb[5]; uniform int uFn; uniform float uTwo,uForm2,uHeat2,uPw,uTor,uIce,uPop;
 vec3 flow(vec3 p,float t){return vec3(sin(p.y*1.9+t)+cos(p.z*2.3-t*.7),sin(p.z*2.1+t*1.1)+cos(p.x*1.7+t*.6),sin(p.x*2.2-t*.9)+cos(p.y*1.8+t*.8));}
 float hsh(float x){return fract(sin(x*91.17)*4371.3);}
 // çizgi: yaşa göre geçmiş; 0 parmak ucu, 1 kuyruğun sonu
 vec3 path(float q){ float i=q*61.; i=i>uTf?i-uTf+1.:i/max(uTf,1e-3); i=clamp(i,0.,62.); int k=int(i); return mix(uTrail[k],uTrail[k+1],i-float(k)); }
-#ifdef EK
+#if defined(EK) && EK == 3
 // ejderhanın uçuş yolu: elin çevresinde kapanmayan bir sarmal
 vec3 fly(float s){ return vec3(cos(s)*1.20,.10+sin(s*.71)*1.12+.10*sin(s*2.7),sin(s)*1.10); }
 #endif
@@ -114,7 +115,6 @@ void main(){
     if(part==16){ float lo=smoothstep(.45,1.,aH.y); vec3 j=(aS.xyz-.5)*lo*vec3(.75,.25,.75); a+=j;b+=j; w*=1.-lo*step(.55,aS.w)*.0; }
     if(uIce>.001&&part<16&&aS.w>.66){ float q=uIce*(.01+.09*pow((aS.w-.66)/.34,2.)); a+=nn*q; b+=nq*q; }
 #ifdef EK
-    if(uMus.x>.001&&part<16){ float q=uMus.x*.085*pow(aS.w,5.); a+=nn*q; b+=nq*q; } // müzik: el yüzeyi basla kabarır
     // yumruk tam ısınınca elin yüzeyinden alev dilleri yükselir
     float fl=uFire*smoothstep(.6,1.,hh); if(fl>.001&&part<16&&aS.w>.74){ float q=fract(uT*(1.3+.9*aS.x)+aS.y*7.), z=q*(1.-.35*q); fla=fl*q; vec3 d=(nn*.45+vec3(sin(uT*5.+a.y*7.+aS.x*6.)*.28*q,1.15,0.))*z*fl*uS*.083*(.35+1.0*aS.z*aS.z)*(1.+1.5*uRg*(.4+.6*aS.x)); a+=d; b+=d; }
 #endif
@@ -163,7 +163,7 @@ void main(){
       vec3 f=vec3(uC.x+sin(uT*1.2+k*3.)*.20*(1.-k)+cos(an)*R, uFloor+k*top, uC.z*.5+sin(an)*R)+jit*2.;
       a=mix(a,f,uTor);
     }
-#ifdef EK
+#if defined(EK) && EK == 1
     // başparmak ve serçe: elin üstüne kıvrılan dev dalga. İç yüz yukarı akar, tepeden köpük dökülür, arkada derinliğe uzanır
     if(uSea.x>.001){
       float us=uS*.083, zz=fract(aS.x*37.7), zq=mix(zz,(floor(zz*26.)+.5)/26.,.78), z=.55-3.9*zq, k=fract(aS.y+uT*(.15+.05*hsh(floor(zz*26.)))), kind=aS.w, br=.93+.07*sin(uT*.9);
@@ -174,7 +174,7 @@ void main(){
       vec3 f=uC+vec3(q2.x*uSea.y,q2.y,z)*us; f.y=max(f.y,uFloor); a=mix(a,f,uSea.x); foam=uSea.x*(kind>.86?.30:.16*smoothstep(.80,1.,k)*step(kind,.62)+.05*step(.72,aS.z));
     }
 #endif
-#ifdef EK
+#if defined(EK) && EK == 3
     // gizli şekil 1, ejderha: pullu uzun gövde, yele, boynuzlu baş, bıyık ve ağızdan çıkan soluk
     if(uSec.x>.001){
       float us=uS*.083, k=aS.w, q=k<.70?pow(aS.y,.85):k<.82?.05+.90*aS.y:0., s0=uT*1.15-q*4.7; const float TU=6.2831853; vec3 c=fly(s0), t1=normalize(fly(s0+.03)-fly(s0-.03)), n1=normalize(cross(t1,vec3(0.,1.,.01))), n2=cross(n1,t1), f; float gw=0., an=aS.x*TU;
@@ -241,7 +241,7 @@ void main(){
         f+=((aS.xyz-.5)*(.25+1.15*aS.w)+vec3(0.,.22*sin(uT*3.+aS.x*20.),0.))*so*smoothstep(0.,.45,uJoin)*(1.-jn)*.75; // zincir halkaya geçmeden önce çözülüp dağılır
         f=mix(f,g,jn)+(cos(aa)*q1+sin(aa)*q2)*ar*so*.35; t=mix(t,.5,jn);
       }
-#ifdef EK
+#if defined(EK) && EK == 2
       if(uM.x+uM.y+uM.z+uM.w>.001){
         float us=uS*.083, TU=6.2831853; vec3 mc=(uC+uC2)*.5; vec3 g; float gw;
         // kum saati: üstteki elden alttakine akan kum
@@ -306,15 +306,11 @@ void main(){
       a=mix(a,uBp+f,uBall); mvv=mix(mvv,uBp-uBq,uBall);
     }
 
-#ifdef EK
-    if(uMus.x>.001){ vec3 mc=mix(uC,(uC+uC2)*.5,uTwo); a=mc+(a-mc)*(1.+.24*uMus.x*(1.-uTrailW)*(1.-uWarp)); foam=max(foam,(.05+.26*uMus.x*uMus.x)*step(.78,aS.w)*step(.001,uMus.x)); }
-#endif
     T=mix(G,a,w); Tp=T-mvv*w;
   }else{
     if(uTrailW>.001&&aS.w>.25){ vec4 q=vec4(aS.x,aS.z,aS.y,aS.w); T=mix(T,silk(q,pow(aS.z,.9)),uTrailW); }
     if(uTor>.001&&aS.w>.45){ float k=fract(aS.z+uT*.13), an=aS.x*40.+uSpin*1.5+k*4., R=.35+1.7*k*k; T=mix(T,vec3(uC.x+cos(an)*R,uFloor+k*k*2.6,sin(an)*R),uTor*(1.-smoothstep(1.2,3.6,length(G.xz-uC.xz)))); }
-#ifdef EK
-    if(uMus.z>.001){ int bi=int(min(abs(g.x)*32.,15.)); T.y+=uMus.z*uSp[bi]*(.25+.95*aS.z)*(.55+.45*sin(G.z*2.2-uT*2.)); } // müzik: zemin sesin tayfı gibi yükselir
+#if defined(EK) && EK == 1
     if(uSea.x>.001) T.y+=uSea.x*(.24+.20*sin(G.x*1.7*uSea.y-uT*1.7+G.z*.8)+.12*sin(G.x*3.3-G.z*2.1+uT*1.2)+.07*sin(G.z*4.6+uT*2.3));
 #endif
     if(uWarp>.001&&aS.z>.35){ float k=fract(aS.w+uT*(.56+.28*aS.z)), rr=.9+3.9*sqrt(aS.x); T=mix(T,vec3(cs(aS.y*6.2832)*rr,mix(-15.,uCz-4.6,k)),uWarp); w=uWarp; }
@@ -357,9 +353,6 @@ K*=(1.+1.6*fs)*uRel; D*=(1.+.6*fs)*mix(.25,1.,uRel); }
     if((uM.w>.3||uRg>.3)&&role>.5&&role<1.5) heat=(uM.w>.3?.75:.45)+.6*aS.w*aS.w; // güneş patlayınca ateş saçılır
 #endif
   }
-#ifdef EK
-  if(uMus.y>0.&&role>.5&&role<1.5){ vec3 d=p-uC; v+=normalize(d+1e-4)*uMus.y*(1.2+3.2*aS.z*aS.z); } // vuruş
-#endif
   // savurma ve tutamın boşalması tek karelik itişlerdir
   if(dot(uGust,uGust)>0.){ float g=role<.5?step(.55,aS.w)*.9:role<1.5?.7+.9*aS.z:.45*aS.w*exp(-length(p-uC)*.25); v+=(uGust+vec3(aS.x-.5,aS.y-.2,aS.z-.5)*length(uGust)*.45)*g; lock*=1.-step(.2,g); }
   if(uPop>0.&&role>.5){ vec3 d=p-uPp; float l=length(d); v+=normalize(d*vec3(1.,.35,1.)+1e-4)*uPop*(4.+9.*aS.z)*exp(-l*.22); }
