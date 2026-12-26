@@ -318,7 +318,7 @@ document.addEventListener('visibilitychange', () => { snd.suspend(document.hidde
 document.addEventListener('gesturestart', e => e.preventDefault());
 let lock = null; const awake = async () => { if (lock || !navigator.wakeLock) return; lock = 1; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) { lock = null; } };
 document.addEventListener('pointerup', awake); document.addEventListener('visibilitychange', () => { if (!document.hidden && live !== 'demo') awake(); }); // geri dönünce dokunmadan da ekran açık kalsın
-if ('serviceWorker' in navigator && !TEST) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+if ('serviceWorker' in navigator && !TEST) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.active && r.update()).catch(() => {}); // tarayıcı denetimi geciktirebiliyor; istenmezse internetsiz açılışta eski sürüm gelirdi
 window.__t = { st, E, trk, snd, tp, diag, step, POSE, burst, ui, ask, get shape() { return shape; }, get want() { return want; }, get gest() { return gest; }, get charge() { return Math.max(h[0].charge, h[1].charge); }, get h() { return h; }, get live() { return live; }, set live(v) { live = v; }, frame(n, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); ui(performance.now()); E.render(st); E.gl.finish(); } };
 if (!TEST) { requestAnimationFrame(loop); setTimeout(() => trk.boot(), 1200); }
 document.body.classList.add('ready');
