@@ -61,6 +61,6 @@ small{font-size:14px;color:var(--gumus);text-shadow:var(--gol)}
   #gs{justify-content:safe center}#gs button{width:62px}
 }
 @media(max-height:480px){h1{font-size:min(12vw,20vh)}#intro{padding-top:14px}#go p{margin-bottom:8px}#mid{bottom:calc(var(--b) + 84px)}}
-@media(max-height:480px){#goCam{width:auto;min-width:min(300px,46vw)}body:not(.play) #msg{top:auto;bottom:calc(var(--b) + 16px);left:auto;right:calc(var(--r) + 16px);transform:none;max-width:44vw}}
+@media(max-height:480px){#goCam{width:auto;min-width:min(300px,46vw)}body:not(.play) #msg{top:auto;bottom:calc(var(--b) + 16px);left:auto;right:calc(var(--r) + 16px);transform:none;max-width:38vw}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(prefers-contrast:more){#gs canvas{opacity:.6}#gs .on canvas{opacity:1;transform:scale(1.22)}:root{--gumus:#f4f2f7}}
